@@ -1,0 +1,455 @@
+{
+  "by_category": {
+    "cross_language": {
+      "count": 2,
+      "hit_at_1": 0.5,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr_at_5": 0.666667
+    },
+    "lexical": {
+      "count": 12,
+      "hit_at_1": 0.75,
+      "hit_at_3": 0.916667,
+      "hit_at_5": 0.916667,
+      "mrr_at_5": 0.833333
+    },
+    "paraphrase": {
+      "count": 6,
+      "hit_at_1": 0.333333,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr_at_5": 0.638889
+    }
+  },
+  "cases": [
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q01",
+      "question": "RAG sisteminde LLM’in cevap üretirken yalnızca getirilen bağlamı kullanmasını sağlayan yaklaşımın adı nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        3
+      ],
+      "retrieved_pages": [
+        3,
+        4,
+        3,
+        6,
+        9
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q02",
+      "question": "RAG zincirinde uzun metnin, retrieval için uygun boyuttaki parçalara bölünmesi işlemine ne ad verilir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        4
+      ],
+      "retrieved_pages": [
+        4,
+        14,
+        3,
+        8,
+        5
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q03",
+      "question": "Aşama 1 fonksiyonel akışında metin parçalama için önerilen token boyutu ve overlap oranı nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        5
+      ],
+      "retrieved_pages": [
+        5,
+        12,
+        6,
+        3,
+        4
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q04",
+      "question": "Aşama 1 acceptance criteria tablosunda AC4 kriterinin başarı tanımı nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        6
+      ],
+      "retrieved_pages": [
+        6,
+        6,
+        10,
+        7,
+        13
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q05",
+      "question": "OCR pipeline tasarımında bir sayfadan çok az metin çıkıyorsa sayfa kaç DPI görüntüye render edilmelidir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        7
+      ],
+      "retrieved_pages": [
+        7,
+        7,
+        8,
+        13,
+        6
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q06",
+      "question": "HybridDoc AI sisteminde dense semantic retrieval ile BM25/sparse retrieval sonuçlarının birleştirilmesine ne ad verilir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        8
+      ],
+      "retrieved_pages": [
+        8,
+        8,
+        9,
+        14,
+        6
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q07",
+      "question": "Query pipeline akışının 25. adımında yer alan Citation verifier bileşeninin görevi nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        9
+      ],
+      "retrieved_pages": [
+        9,
+        8,
+        10,
+        9,
+        9
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 0,
+      "hit_at_5": 0,
+      "id": "q08",
+      "question": "Önerilen teknoloji yığınında structured parsing bileşeni için hangi kütüphaneler önerilmektedir?",
+      "reciprocal_rank_at_5": 0.0,
+      "relevant_pages": [
+        10
+      ],
+      "retrieved_pages": [
+        6,
+        14,
+        3,
+        13,
+        4
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q09",
+      "question": "Ölçülecek metrikler tablosunda Faithfulness / groundedness metriği neyi ölçer?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        11
+      ],
+      "retrieved_pages": [
+        11,
+        11,
+        3,
+        13,
+        11
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q10",
+      "question": "Deneyler bölümünde top-k parametresi için hangi değerlerin karşılaştırılması önerilmektedir?",
+      "reciprocal_rank_at_5": 0.5,
+      "relevant_pages": [
+        12
+      ],
+      "retrieved_pages": [
+        9,
+        12,
+        12,
+        6,
+        7
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q11",
+      "question": "8 haftalık önerilen geliştirme planında 4. haftanın hedefi nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        13
+      ],
+      "retrieved_pages": [
+        13,
+        13,
+        13,
+        12,
+        13
+      ]
+    },
+    {
+      "category": "lexical",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q12",
+      "question": "Kaynaklar ve güncel teknoloji notlarında Sentence Transformers için verilen web adresi nedir?",
+      "reciprocal_rank_at_5": 0.5,
+      "relevant_pages": [
+        14
+      ],
+      "retrieved_pages": [
+        2,
+        14,
+        10,
+        13,
+        5
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q13",
+      "question": "Görsel bir belgedeki yazılı karakterleri metne çevirmek ile aynı belgedeki şema ve tabloların anlamını kavramak arasındaki temel ayrım nedir?",
+      "reciprocal_rank_at_5": 0.5,
+      "relevant_pages": [
+        3,
+        4,
+        7
+      ],
+      "retrieved_pages": [
+        6,
+        3,
+        3,
+        3,
+        8
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q14",
+      "question": "Döküman işleme sürecinde görsel açıklamaları ile OCR çıktılarının tek bir metin bloğu haline getirilmeyip ayrık tutulmasının temel faydası nedir?",
+      "reciprocal_rank_at_5": 0.5,
+      "relevant_pages": [
+        7
+      ],
+      "retrieved_pages": [
+        6,
+        7,
+        4,
+        6,
+        13
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q15",
+      "question": "Geliştiricinin RAG öğrenim sürecinin başında hazır kütüphanelere ve soyutlama katmanlarına hemen yüklenmemesi gerektiği nasıl açıklanmıştır?",
+      "reciprocal_rank_at_5": 0.5,
+      "relevant_pages": [
+        4,
+        10,
+        14
+      ],
+      "retrieved_pages": [
+        12,
+        10,
+        3,
+        3,
+        4
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q16",
+      "question": "Arama başarımını değerlendirirken asıl aranan referans sayfanın en üst sıralardaki sonuçlar arasında çıkıp çıkmadığını denetleyen gösterge hangisidir?",
+      "reciprocal_rank_at_5": 0.333333,
+      "relevant_pages": [
+        11
+      ],
+      "retrieved_pages": [
+        9,
+        7,
+        11,
+        11,
+        3
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q17",
+      "question": "Kullanıcının cevap panelindeki kaynak kartına tıklaması halinde doküman görüntüleyicinin yapması hedeflenen etkileşim nedir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        8,
+        9
+      ],
+      "retrieved_pages": [
+        8,
+        6,
+        6,
+        9,
+        6
+      ]
+    },
+    {
+      "category": "paraphrase",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q18",
+      "question": "Hazırlanan çalışmanın sosyal platformlarda salt bir alıştırma projesi yerine eksiksiz bir ürün olarak öne çıkabilmesi adına depoda bulunması zorunlu tutulan içerikler nelerdir?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        3
+      ],
+      "retrieved_pages": [
+        3,
+        1,
+        12,
+        8,
+        7
+      ]
+    },
+    {
+      "category": "cross_language",
+      "document_id": "use-case",
+      "hit_at_1": 1,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q19",
+      "question": "Why is sentence-transformers recommended as the embedding choice during the initial stage of development?",
+      "reciprocal_rank_at_5": 1.0,
+      "relevant_pages": [
+        5
+      ],
+      "retrieved_pages": [
+        5,
+        7,
+        10,
+        4,
+        5
+      ]
+    },
+    {
+      "category": "cross_language",
+      "document_id": "use-case",
+      "hit_at_1": 0,
+      "hit_at_3": 1,
+      "hit_at_5": 1,
+      "id": "q20",
+      "question": "What documentation element in the project README is highlighted as the primary factor that elevates the project beyond standard tutorial repositories on GitHub?",
+      "reciprocal_rank_at_5": 0.333333,
+      "relevant_pages": [
+        12
+      ],
+      "retrieved_pages": [
+        3,
+        13,
+        12,
+        3,
+        11
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "id": "use-case",
+      "path": "sample_docs/Fatih_RAG_OCR_Multimodal_PDF_Use_Case.pdf",
+      "sha256": "15a3830f84e76fb06d021d68fa986d13e79c608c9f198b3f3d934d1de4f685d6"
+    }
+  ],
+  "method": "Offline dense cosine via intfloat/multilingual-e5-small at revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 (prefixes 'query: ' and 'passage: '; CPU; normalized embeddings; max512 tokens; top five passages)",
+  "overall": {
+    "count": 20,
+    "hit_at_1": 0.6,
+    "hit_at_3": 0.95,
+    "hit_at_5": 0.95,
+    "mrr_at_5": 0.758333
+  },
+  "ranking": "Original passage ranks; repeated pages consume ranks; page relevance uses any gold page.",
+  "runtime_versions": {
+    "numpy": "2.5.3",
+    "sentence-transformers": "6.1.0",
+    "torch": "2.14.1"
+  },
+  "schema_version": 1,
+  "scope": "Curated page-retrieval baseline, not a held-out/general benchmark; no answer-quality, abstention or OCR claims. Dense offers nearest neighbors whenever searchable passages exist; cosine scores are not calibrated probabilities or evidence of answer sufficiency."
+}

@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "documents": [
+    {
+      "id": "use-case",
+      "path": "sample_docs/Fatih_RAG_OCR_Multimodal_PDF_Use_Case.pdf",
+      "sha256": "15a3830f84e76fb06d021d68fa986d13e79c608c9f198b3f3d934d1de4f685d6"
+    }
+  ],
+  "cases": [
+    {
+      "id": "q01",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "RAG sisteminde LLM’in cevap üretirken yalnızca getirilen bağlamı kullanmasını sağlayan yaklaşımın adı nedir?",
+      "relevant_pages": [
+        3
+      ],
+      "evidence": [
+        {
+          "page": 3,
+          "quote": "LLM’in cevap üretirken yalnızca getirilen bağlamı kullanmasını sağlayan grounding yaklaşımını ve \nhallucination riskini anlamak."
+        }
+      ]
+    },
+    {
+      "id": "q02",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "RAG zincirinde uzun metnin, retrieval için uygun boyuttaki parçalara bölünmesi işlemine ne ad verilir?",
+      "relevant_pages": [
+        4
+      ],
+      "evidence": [
+        {
+          "page": 4,
+          "quote": "Chunking\nUzun metnin, retrieval için uygun boyuttaki parçalara \nbölünmesi."
+        }
+      ]
+    },
+    {
+      "id": "q03",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Aşama 1 fonksiyonel akışında metin parçalama için önerilen token boyutu ve overlap oranı nedir?",
+      "relevant_pages": [
+        5
+      ],
+      "evidence": [
+        {
+          "page": 5,
+          "quote": "Metin örneğin 500-800 token civarında chunk’lara ayrılır; %10-20 overlap denenir."
+        }
+      ]
+    },
+    {
+      "id": "q04",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Aşama 1 acceptance criteria tablosunda AC4 kriterinin başarı tanımı nedir?",
+      "relevant_pages": [
+        6
+      ],
+      "evidence": [
+        {
+          "page": 6,
+          "quote": "AC4\nBelgede bulunmayan en az 5 soruda sistem uydurma \nyerine belirsizlik bildiriyor."
+        }
+      ]
+    },
+    {
+      "id": "q05",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "OCR pipeline tasarımında bir sayfadan çok az metin çıkıyorsa sayfa kaç DPI görüntüye render edilmelidir?",
+      "relevant_pages": [
+        7
+      ],
+      "evidence": [
+        {
+          "page": 7,
+          "quote": "sayfayı 200-300 DPI görüntüye render edip OCR’a gönder. Böylece her sayfada gereksiz OCR \nmaliyeti oluşturulmaz."
+        }
+      ]
+    },
+    {
+      "id": "q06",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "HybridDoc AI sisteminde dense semantic retrieval ile BM25/sparse retrieval sonuçlarının birleştirilmesine ne ad verilir?",
+      "relevant_pages": [
+        8
+      ],
+      "evidence": [
+        {
+          "page": 8,
+          "quote": "Hybrid retrieval: dense semantic retrieval + isteğe bağlı BM25/sparse retrieval sonuçlarını birleştir."
+        }
+      ]
+    },
+    {
+      "id": "q07",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Query pipeline akışının 25. adımında yer alan Citation verifier bileşeninin görevi nedir?",
+      "relevant_pages": [
+        9
+      ],
+      "evidence": [
+        {
+          "page": 9,
+          "quote": "Citation verifier: cevaptaki ana iddiaların en az bir retrieved evidence ile eşleşmesini kontrol etme."
+        }
+      ]
+    },
+    {
+      "id": "q08",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Önerilen teknoloji yığınında structured parsing bileşeni için hangi kütüphaneler önerilmektedir?",
+      "relevant_pages": [
+        10
+      ],
+      "evidence": [
+        {
+          "page": 10,
+          "quote": "Structured parsing\nDocling veya PP-Structure\nLayout, tablo, başlık ve belge \nhiyerarşisi."
+        }
+      ]
+    },
+    {
+      "id": "q09",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Ölçülecek metrikler tablosunda Faithfulness / groundedness metriği neyi ölçer?",
+      "relevant_pages": [
+        11
+      ],
+      "evidence": [
+        {
+          "page": 11,
+          "quote": "Faithfulness / groundedness\nCevaptaki iddialar retrieved evidence ile destekleniyor \nmu?"
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Deneyler bölümünde top-k parametresi için hangi değerlerin karşılaştırılması önerilmektedir?",
+      "relevant_pages": [
+        12
+      ],
+      "evidence": [
+        {
+          "page": 12,
+          "quote": "Top-k: 3 / 5 / 8 karşılaştır."
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "8 haftalık önerilen geliştirme planında 4. haftanın hedefi nedir?",
+      "relevant_pages": [
+        13
+      ],
+      "evidence": [
+        {
+          "page": 13,
+          "quote": "4. Hafta\nOCR teorisi, PaddleOCR entegrasyonu, scanned PDF \nfallback."
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "document_id": "use-case",
+      "category": "lexical",
+      "question": "Kaynaklar ve güncel teknoloji notlarında Sentence Transformers için verilen web adresi nedir?",
+      "relevant_pages": [
+        14
+      ],
+      "evidence": [
+        {
+          "page": 14,
+          "quote": "[4] Sentence Transformers - Embedding, semantic search ve 2026’da görsel multi-vector retrieval \ndesteği.\nhttps://www.sbert.net/"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Görsel bir belgedeki yazılı karakterleri metne çevirmek ile aynı belgedeki şema ve tabloların anlamını kavramak arasındaki temel ayrım nedir?",
+      "relevant_pages": [
+        3,
+        4,
+        7
+      ],
+      "evidence": [
+        {
+          "page": 4,
+          "quote": "Kritik ayrım\nOCR = görseldeki yazıyı okuma.\nVLM / visual reasoning = görselin içeriğini, düzenini, tabloyu, grafiği veya diyagramı yorumlama."
+        },
+        {
+          "page": 3,
+          "quote": "OCR’ın görüntüdeki yazıyı makine tarafından işlenebilir metne dönüştürdüğünü; ancak \nfotoğraf/grafik anlamlandırmanın OCR’dan farklı bir problem olduğunu kavramak."
+        },
+        {
+          "page": 7,
+          "quote": "OCR sonrası iki veri türü ayrılmalıdır: (1) görüntüde bulunan yazı, (2) görüntünün anlamı. İkinci tür için \nküçük/orta bir Vision-Language Model kullanılabilir."
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Döküman işleme sürecinde görsel açıklamaları ile OCR çıktılarının tek bir metin bloğu haline getirilmeyip ayrık tutulmasının temel faydası nedir?",
+      "relevant_pages": [
+        7
+      ],
+      "evidence": [
+        {
+          "page": 7,
+          "quote": "OCR metni ile VLM açıklamasını tek metinde eritmek yerine modality metadata ile ayrı tutmak, \nretrieval sırasında “bu kanıt OCR’dan mı, native text’ten mi, görsel yorumdan mı geldi?” sorusunu \ncevaplamayı kolaylaştırır."
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Geliştiricinin RAG öğrenim sürecinin başında hazır kütüphanelere ve soyutlama katmanlarına hemen yüklenmemesi gerektiği nasıl açıklanmıştır?",
+      "relevant_pages": [
+        4,
+        10,
+        14
+      ],
+      "evidence": [
+        {
+          "page": 10,
+          "quote": "Fatih’in ilk günden çok fazla framework kullanması RAG’ı öğrenmesini zorlaştırabilir. Bu yüzden Aşama \n1’de çekirdeği mümkün olduğunca açık yazması; Aşama 2-3’te LangChain/LlamaIndex/Docling gibi \nabstraction katmanlarını karşılaştırması önerilir."
+        },
+        {
+          "page": 4,
+          "quote": "Bu aşamada amaç mümkün olduğunca az “sihirli framework” kullanarak RAG’ın mekanizmasını gözle \ngörünür hale getirmektir. Fatih’in ilk sürümde ingestion, chunking, embedding, retrieval ve prompt \noluşturma fonksiyonlarını ayrı modüller olarak yazması önerilir. LangChain veya LlamaIndex daha \nsonra karşılaştırma amacıyla eklenebilir."
+        },
+        {
+          "page": 14,
+          "quote": "Fatih Aşama 1’de LangChain/LlamaIndex kullanmadan küçük bir RAG çekirdeği yazarsa, Aşama 2 \nve 3’te bu framework’lerin neyi kolaylaştırdığını çok daha iyi anlayacaktır."
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Arama başarımını değerlendirirken asıl aranan referans sayfanın en üst sıralardaki sonuçlar arasında çıkıp çıkmadığını denetleyen gösterge hangisidir?",
+      "relevant_pages": [
+        11
+      ],
+      "evidence": [
+        {
+          "page": 11,
+          "quote": "Retrieval Hit@k\nBeklenen kanıt sayfası top-k sonuçlar içinde mi?"
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Kullanıcının cevap panelindeki kaynak kartına tıklaması halinde doküman görüntüleyicinin yapması hedeflenen etkileşim nedir?",
+      "relevant_pages": [
+        8,
+        9
+      ],
+      "evidence": [
+        {
+          "page": 8,
+          "quote": "PDF viewer sync: kaynak kartına tıklayınca ilgili sayfaya git ve mümkünse bounding box’ı highlight \net."
+        },
+        {
+          "page": 9,
+          "quote": "Bir kullanıcı olarak cevabın kaynağına tıklayıp PDF’de doğrudan ilgili sayfaya gitmek istiyorum."
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "document_id": "use-case",
+      "category": "paraphrase",
+      "question": "Hazırlanan çalışmanın sosyal platformlarda salt bir alıştırma projesi yerine eksiksiz bir ürün olarak öne çıkabilmesi adına depoda bulunması zorunlu tutulan içerikler nelerdir?",
+      "relevant_pages": [
+        3
+      ],
+      "evidence": [
+        {
+          "page": 3,
+          "quote": "Final repo; düzgün README, ekran görüntüleri/GIF, mimari diyagram, örnek veri, test senaryoları, \nölçüm tablosu, Docker çalıştırma yönergesi ve kısa demo videosu içermelidir. Bu standart proje \nsonucunu LinkedIn’de “öğrendim” paylaşımından “ürün geliştirdim ve ölçtüm” paylaşımına taşır."
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "document_id": "use-case",
+      "category": "cross_language",
+      "question": "Why is sentence-transformers recommended as the embedding choice during the initial stage of development?",
+      "relevant_pages": [
+        5
+      ],
+      "evidence": [
+        {
+          "page": 5,
+          "quote": "sentence-transformers\nÜcretsiz/yerel embedding ile RAG \nmekanizmasını şeffaf öğrenme."
+        }
+      ]
+    },
+    {
+      "id": "q20",
+      "document_id": "use-case",
+      "category": "cross_language",
+      "question": "What documentation element in the project README is highlighted as the primary factor that elevates the project beyond standard tutorial repositories on GitHub?",
+      "relevant_pages": [
+        12
+      ],
+      "evidence": [
+        {
+          "page": 12,
+          "quote": "README’de “Best configuration” demek yerine deney tablosu koy: ayar, Hit@5, citation accuracy, \nlatency. Bu tek başına projeyi sıradan tutorial repo’larından ayırır."
+        }
+      ]
+    }
+  ]
+}

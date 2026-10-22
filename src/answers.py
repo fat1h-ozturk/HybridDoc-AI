@@ -1,13 +1,31 @@
-"""Two explicit HTTP providers for bounded, cited answers. No automatic requests."""
+"""Three explicit HTTP providers for bounded, cited answers. No automatic requests."""
 import hashlib
 import json
 import os
 import re
+from datetime import date
 
 import httpx
 
 OLLAMA_URL = 'http://127.0.0.1:11434'
 GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/'
+GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+# Only these documented strict-schema models are offered; no automatic fallback.
+GROQ_MODELS = ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')
+GEMINI_PRESETS = ('gemini-3.5-flash-lite', 'gemini-3.8-flash')
+ANSWER_SCHEMA = {
+    'type': 'object', 'additionalProperties': False,
+    'required': ['status', 'answer', 'citations'],
+    'properties': {
+        'status': {'type': 'string', 'enum': ['answered', 'abstained']},
+        'answer': {'type': 'string'},
+        'citations': {'type': 'array', 'items': {
+            'type': 'object', 'additionalProperties': False,
+            'required': ['source_id', 'quote'],
+            'properties': {'source_id': {'type': 'string'}, 'quote': {'type': 'string'}},
+        }},
+    },
+}
 MAX_SOURCE_CHARS = 4000
 MAX_EVIDENCE_CHARS = 16000
 MAX_QUESTION_CHARS = 2000
@@ -79,7 +97,7 @@ def build_evidence(results: list) -> tuple[list, int]:
 
 
 def request_preview(question: str, evidence: list) -> str:
-    """This exact user-content string is used by both providers."""
+    """This exact user-content string is used by all providers."""
     return json.dumps({'question': question, 'sources': evidence}, ensure_ascii=False, indent=2)
 
 
@@ -90,8 +108,29 @@ def evidence_fingerprint(evidence: list) -> str:
 
 
 def math_evidence_issue(item: dict) -> str | None:
+    text = item['text']
+    field = item.get('field_relation')
+    if (item.get('association') == 'explicit_same_row' and isinstance(field, dict)
+            and all(isinstance(field.get(key), str) for key in ('label', 'value', 'quote'))):
+        label, value, quote = field['label'], field['value'], field['quote']
+        ordinary = False
+        if label.casefold() in ('tarih', 'date') and re.fullmatch(r'[0-9]{2}/[0-9]{2}/[0-9]{4}', value):
+            try:
+                day, month, year = map(int, value.split('/'))
+                date(year, month, day)
+                ordinary = True
+            except ValueError:
+                pass
+        elif label.casefold() in ('telefon', 'phone', 'telephone'):
+            ordinary = bool(re.fullmatch(r'\+[1-9][0-9]{0,2} [0-9]{3} [0-9]{3} [0-9]{2} [0-9]{2}', value))
+        # Exempt only the complete native relation line; keep scanning its source band.
+        if (ordinary and quote and text.count(quote) == 1
+                and quote in [line.strip() for line in text.splitlines()]
+                and quote.count(':') == 1
+                and tuple(' '.join(part.split()) for part in quote.split(':')) == (label, value)):
+            text = text.replace(quote, '', 1)
     if (item.get('formulas') or item.get('formula_groups')
-            or re.search(r'[=+×÷^]|\b\d+\s*[-/]\s*\d+', item['text'])):
+            or re.search(r'[=+×÷^]|\b\d+\s*[-/]\s*\d+', text)):
         return ('Doğrulanmamış matematik/formül kaynağı seçili; cevap üretimi yapılmaz. '
                 'answer_eligible=false korunur. Kaynak görüntüsünü inceleyin.')
     return None
@@ -159,10 +198,23 @@ def evidence_issue(evidence: list, *, question: str | None = None) -> str | None
 
 
 def gemini_models() -> list[str]:
-    models = list(dict.fromkeys(m.strip() for m in os.getenv('HYBRIDDOC_GEMINI_MODELS', '').split(',') if m.strip()))
+    models = list(dict.fromkeys(m.strip() for m in os.getenv('HYBRIDDOC_GEMINI_MODELS', ','.join(GEMINI_PRESETS)).split(',') if m.strip()))
     if len(models) > 20 or any(not re.fullmatch(r'gemini-[A-Za-z0-9._-]{1,90}', m) for m in models):
         raise AnswerError('HYBRIDDOC_GEMINI_MODELS geçersiz. Resmi katalogdaki model kimliklerini virgülle ayırın.')
     return models
+
+
+def resolve_api_key(provider: str, api_key: str | None = None) -> str:
+    """None permits env fallback; explicit empty disables it. Never mutate env/state."""
+    env_name = {'Gemini API': 'GEMINI_API_KEY', 'Groq API': 'GROQ_API_KEY'}.get(provider)
+    if env_name is None:
+        raise AnswerError('Desteklenen bir API sağlayıcısı seçin.')
+    key = os.getenv(env_name, '') if api_key is None else api_key
+    if not isinstance(key, str) or len(key) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in key):
+        raise AnswerError('API anahtarı biçimi geçersiz; boşluk/satır sonu olmadan yeniden girin.')
+    if not key:
+        raise AnswerError('API anahtarı eksik. Model kurulum panelindeki maskeli alana girin; sohbetten paylaşmayın.')
+    return key
 
 
 def _http_json(method, url, *, payload=None, headers=None, transport=None, inventory=False):
@@ -173,7 +225,7 @@ def _http_json(method, url, *, payload=None, headers=None, transport=None, inven
                 if response.status_code == 429:
                     raise AnswerError('Sağlayıcı hız/kota sınırına ulaştı. Daha sonra açıkça yeniden deneyin.')
                 if response.status_code in (401, 403):
-                    raise AnswerError('API erişimi reddedildi. GEMINI_API_KEY ve proje yetkilerini yerelde kontrol edin.')
+                    raise AnswerError('API erişimi reddedildi. Seçili sağlayıcının API anahtarını ve proje/model yetkilerini panelden kontrol edin.')
                 if response.status_code == 404:
                     raise AnswerError('Servis veya model bulunamadı. Model listesini/yapılandırmayı kontrol edin.')
                 if response.status_code != 200:
@@ -187,7 +239,7 @@ def _http_json(method, url, *, payload=None, headers=None, transport=None, inven
     except httpx.TimeoutException:
         raise AnswerError('Sağlayıcı zaman aşımına uğradı; otomatik yeniden deneme yapılmadı.') from None
     except httpx.HTTPError:
-        raise AnswerError('Sağlayıcıya erişilemiyor. Ollama için yerel servisi; Gemini için bağlantıyı kontrol edin.') from None
+        raise AnswerError('Sağlayıcıya erişilemiyor. Ollama için yerel servisi; Groq/Gemini için bağlantıyı kontrol edin.') from None
     except (ValueError, UnicodeError, RecursionError) as exc:
         if isinstance(exc, AnswerError):
             raise
@@ -197,11 +249,17 @@ def _http_json(method, url, *, payload=None, headers=None, transport=None, inven
 def ollama_models(*, transport=None) -> list[str]:
     data = _http_json('GET', OLLAMA_URL + '/api/tags', transport=transport, inventory=True)
     try:
+        if not isinstance(data, dict) or not isinstance(data.get('models'), list) or len(data['models']) > 100:
+            raise ValueError
+        for model in data['models']:
+            if (not isinstance(model, dict) or not isinstance(model.get('name'), str)
+                    or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}', model['name'])
+                    or any(model.get(key) is not None and not isinstance(model[key], str)
+                           for key in ('remote_model', 'remote_host'))):
+                raise ValueError
         models = [model['name'] for model in data['models']
                   if not model.get('remote_model') and not model.get('remote_host')
                   and not re.search(r'(?:[:\-])cloud(?:$|:)', model['name'], re.IGNORECASE)]
-        if len(models) > 100 or any(not isinstance(m, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}', m) for m in models):
-            raise ValueError
         return list(dict.fromkeys(models))
     except (TypeError, KeyError, ValueError):
         raise AnswerError('Ollama model envanteri geçersiz; yerel servisi kontrol edin.') from None
@@ -240,7 +298,7 @@ def validate_answer(raw: str, evidence: list) -> dict:
         raise AnswerError('Model çıktısı veya kaynak/alıntı denetimi geçersiz; cevap gösterilmedi. Kaynağı inceleyin.') from None
 
 
-def generate_answer(provider: str, model: str, question: str, evidence: list, *, consent=False, transport=None) -> dict:
+def generate_answer(provider: str, model: str, question: str, evidence: list, *, consent=False, api_key=None, transport=None) -> dict:
     """Called only by the explicit action. No fallback, retries, tools or file uploads."""
     issue = evidence_issue(evidence, question=question)
     if issue:
@@ -282,10 +340,8 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
         if not consent:
             raise AnswerError('Bu belge için Google’a gönderim onayı gerekli.')
         if model not in gemini_models():
-            raise AnswerError('Önce HYBRIDDOC_GEMINI_MODELS kataloğundan bir model seçin.')
-        key = os.getenv('GEMINI_API_KEY', '').strip()
-        if not key:
-            raise AnswerError('GEMINI_API_KEY eksik. Ortam değişkenini yerelde ayarlayın; sohbetten anahtar paylaşmayın.')
+            raise AnswerError('Önce paneldeki Gemini model listesinden bir model seçin.')
+        key = resolve_api_key(provider, api_key)
         payload = {'systemInstruction': {'parts': [{'text': SYSTEM_PROMPT}]},
                    'contents': [{'role': 'user', 'parts': [{'text': preview}]}],
                    'generationConfig': {'temperature': 0, 'maxOutputTokens': 1500, 'responseMimeType': 'application/json'}}
@@ -301,6 +357,31 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
             raw = ''.join(part['text'] for part in parts)
         except (KeyError, TypeError, IndexError, AttributeError, ValueError):
             raise AnswerError('Gemini reddetti veya eksik/geçersiz yanıt döndürdü; cevap kullanılmadı.') from None
+    elif provider == 'Groq API':
+        if not consent:
+            raise AnswerError('Bu belge için Groq’a gönderim onayı gerekli.')
+        if model not in GROQ_MODELS:
+            raise AnswerError('Önce paneldeki desteklenen Groq modellerinden birini seçin.')
+        key = resolve_api_key(provider, api_key)
+        payload = {'model': model, 'stream': False, 'temperature': 0,
+                   'max_completion_tokens': 1500,
+                   'messages': [{'role': 'system', 'content': SYSTEM_PROMPT},
+                                {'role': 'user', 'content': preview}],
+                   'response_format': {'type': 'json_schema', 'json_schema': {
+                       'name': 'grounded_answer', 'strict': True, 'schema': ANSWER_SCHEMA}}}
+        data = _http_json('POST', GROQ_URL, payload=payload,
+                          headers={'Authorization': 'Bearer ' + key}, transport=transport)
+        try:
+            if not isinstance(data['choices'], list) or len(data['choices']) != 1:
+                raise ValueError
+            choice = data['choices'][0]
+            message = choice['message']
+            if (choice.get('finish_reason') != 'stop' or message.get('refusal')
+                    or message.get('tool_calls') or message.get('role') != 'assistant'):
+                raise ValueError
+            raw = message['content']
+        except (KeyError, TypeError, IndexError, AttributeError, ValueError):
+            raise AnswerError('Groq reddetti veya eksik/geçersiz yanıt döndürdü; cevap kullanılmadı.') from None
     else:
         raise AnswerError('Desteklenen bir sağlayıcı seçin.')
     return validate_answer(raw, evidence)

@@ -1,5 +1,6 @@
 """Session-local integration of the existing native PDF inspection/search tools."""
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import tempfile
@@ -24,14 +25,19 @@ class WorkbenchDocument:
     native_chunks: list
     formula_pages: list
     search_chunks: list
+    _searcher: BM25Searcher | None = field(default=None, init=False, repr=False, compare=False)
+    _explicit_fields: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     def search(self, question: str) -> list:
         if not tokenize(question):
             raise ValueError("Soruya en az bir sözcük yazın.")
-        results = BM25Searcher(self.search_chunks).search(question, top_k=5)
+        if self._searcher is None:
+            self._searcher = BM25Searcher(self.search_chunks)
+        results = self._searcher.search(question, top_k=5)
         # Expand source evidence; explicit colon relations require native geometry.
         with pymupdf.open(stream=self.pdf_bytes, filetype="pdf") as pdf:
-            fields = explicit_fields(pdf)
+            if self._explicit_fields is None:
+                self._explicit_fields = explicit_fields(pdf)
             for result in results:
                 chunk = self.search_chunks[result['source_order'] - 1]
                 block = chunk['blocks'][0]
@@ -62,13 +68,13 @@ class WorkbenchDocument:
                 result['formula_groups'] = [g for g in formula_page.get('formula_groups', [])
                                             if formula_ids.intersection(g['formula_ids'])]
                 context = result['source_context']
-                relation = relation_for_hit(fields.get(page.number, []), hit, context['text'])
+                relation = relation_for_hit(self._explicit_fields.get(page.number, []), hit, context['text'])
                 if relation:
                     context.update(association='explicit_same_row', field_relation=relation,
                                    note=('Native metinde tek satırda açık etiket: değer ilişkisi bulundu. '
                                          'Bu bir çıkarım ilişkisi; anlamsal doğruluk veya kimlik doğrulaması değildir. '
                                          'Özgün kesiti ve alıntıyı inceleyin.'))
-        return results
+        return deepcopy(results)
 
     def source_crop(self, result: dict) -> bytes:
         """Render only the bounded source context from this session's PDF."""

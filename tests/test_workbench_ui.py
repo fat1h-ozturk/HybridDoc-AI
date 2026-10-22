@@ -174,7 +174,7 @@ def test_generation_off_local_inventory_and_explicit_request_only(monkeypatch):
     assert calls == []
     assert not app.checkbox(key='generation_enabled').value
     app.checkbox(key='generation_enabled').check().run()
-    assert app.selectbox(key='answer_provider').value == 'Ollama'
+    app.selectbox(key='answer_provider').select('Ollama').run()
     assert calls == []
     app.button(key='refresh_models').click().run()
     assert len(calls) == 1 and calls[0].method == 'GET'
@@ -267,6 +267,7 @@ def test_no_evidence_form_math_and_service_error_in_ui(monkeypatch):
     assert app.button(key='generate_answer').disabled
     assert any('kanıtı yok' in item.value for item in app.warning)
     assert not calls
+    app.selectbox(key='answer_provider').select('Ollama').run()
     app.button(key='refresh_models').click().run()
     assert len(calls) == 1
     assert any('erişilemiyor' in item.value for item in app.error)
@@ -314,7 +315,7 @@ def test_source_selection_no_evidence_and_answer_error_need_new_explicit_click(m
     assert len(requests) == 1
     app.checkbox(key='generation_enabled').uncheck().run()
     app.checkbox(key='generation_enabled').check().run()
-    assert app.selectbox(key='answer_provider').value == 'Ollama'
+    assert app.selectbox(key='answer_provider').value == 'Groq API'
     assert len(requests) == 1
 
 
@@ -357,8 +358,8 @@ def test_gemini_missing_configuration_does_not_call_network(monkeypatch):
     app.checkbox(key='generation_enabled').check().run()
     app.selectbox(key='answer_provider').select('Gemini API').run()
     assert app.button(key='generate_answer').disabled
-    assert any('GEMINI_API_KEY eksik' in item.value for item in app.info)
-    assert any('HYBRIDDOC_GEMINI_MODELS' in item.value for item in app.info)
+    assert any('API anahtarı eksik' in item.value for item in app.info)
+    assert app.selectbox(key='gemini_model').options == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
 
 
 def test_direct_document_replacement_resets_consent_and_answer(monkeypatch):
@@ -608,7 +609,8 @@ def test_step_progression_and_guidance_near_search_flow():
     assert preview_exp is not None
     assert preview_exp.proto.expanded is False
 
-    # Ollama guidance expander contains zsh command snippets
+    # Local setup is optional, shown only after selecting Ollama.
+    app.selectbox(key='answer_provider').select('Ollama').run()
     ollama_exp = next((e for e in app.expander if 'Ollama yerel servis kurulum rehberi' in e.label), None)
     assert ollama_exp is not None
     assert any('ollama serve' in m.value for m in ollama_exp.markdown)
@@ -633,15 +635,12 @@ def test_disabled_generate_reasons_and_next_actions_displayed_near_button(monkey
     assert app.button(key='generate_answer').disabled
     disabled_info = next((i.value for i in app.info if 'Cevap üretimi şu an devre dışı' in i.value), None)
     assert disabled_info is not None
-    assert 'GEMINI_API_KEY ortam değişkeni eksik' in disabled_info
+    assert 'kullanılabilir API anahtarı yok' in disabled_info
     assert 'Bulut veri aktarımı onayı verilmedi' in disabled_info
     assert 'Sonraki desteklenen adım' in disabled_info
-    assert 'export GEMINI_API_KEY=' in disabled_info
+    assert 'maskeli API anahtarı alanını doldurun' in disabled_info
 
-    # Setup guidance expander is present with zsh instructions
-    gemini_exp = next((e for e in app.expander if 'Gemini API anahtarı ve ortam kurulum rehberi' in e.label), None)
-    assert gemini_exp is not None
-    assert any('export GEMINI_API_KEY=' in m.value for m in gemini_exp.markdown)
+    assert app.text_input(key='provider_api_key').proto.type == 1
 
     # Now configure environment and consent, and select source requiring confirmation
     monkeypatch.setenv('GEMINI_API_KEY', 'fake-key')

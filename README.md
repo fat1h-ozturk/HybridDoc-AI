@@ -4,7 +4,7 @@
 
 HybridDoc AI; dijital PDF'lerin yanı sıra taranmış sayfalar, ekran görüntüleri, tablolar ve şemalar içeren dokümanları işlemeyi, kaynak kanıtlarını (sayfa numarası, içerik türü, bounding box) doğrulamayı ve şeffaf referanslar sunmayı hedefleyen açık kaynaklı bir doküman zekâsı projesidir.
 
-Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Ollama/Gemini cevap üretimi ilk entegrasyon olarak kullanılabilir. Embeddings, Chroma retrieval ve 20 doküman sorusuyla değerlendirme sonraki geliştirme adımlarıdır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
+Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (varsayılan BM25 ve isteğe bağlı yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve hibrit getirme sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
 
 Sistemin mimarisini, uçtan uca veri akışını ve koordinat temelli çalışma prensiplerini adım adım incelemek için [Mimari Rehber (Architecture Walkthrough)](docs/architecture_walkthrough.md) dokümanına göz atabilirsiniz.
 
@@ -68,7 +68,7 @@ OCR JSON'unu aynı PDF ile yeniden incelemek için
 [kaydedilmiş çıkarım raporu komutunu](#2-kaydedilmiş-çıkarım-jsonu-ile-inceleme-saved-candidates--warnings) kullanın.
 
 **Yerellik ve saklama:** yukarıdaki başlatma komutu yalnızca `127.0.0.1`'e bağlanır; bunu ağ adresine
-çevirmeyin. Varsayılan kaynak incelemesinde PDF/soru harici servislere gönderilmez. İsteğe bağlı Gemini cevabında yalnızca açık onay ve düğmeyle soru/seçili kaynaklar Google’a gider; [cevap üretimi kılavuzunu](docs/grounded-answers.md) okuyun. Telemetri yukarıdaki komutta
+çevirmeyin. Varsayılan kaynak incelemesinde PDF/soru harici servislere gönderilmez. İsteğe bağlı Groq/Gemini cevabında yalnızca açık onay ve düğmeyle soru/seçili kaynaklar seçili sağlayıcıya gider; [cevap üretimi kılavuzunu](docs/grounded-answers.md) okuyun. Telemetri yukarıdaki komutta
 kapalıdır. En çok **20 MiB / 200 sayfa**, şifresiz PDF kabul edilir. Kaynak dosya
 asla değiştirilmez. Yüklemeler paylaşılan cache'e yazılmaz; her tarayıcı oturumu
 kendi belleğini kullanır. Ayrıştırma ve rapor sırasında rastgele, özel geçici
@@ -89,12 +89,19 @@ python -m pytest -q
 
 ## İsteğe bağlı cevap üretimi
 
-**Ollama (yerel varsayılan) ve Gemini API**, her biri içinde model seçimiyle
-kullanılabilir. Varsayılan kapalıdır; arama yapıldığında arama çubuğunun hemen altında
+**Groq API, Gemini API ve isteğe bağlı yerel Ollama**, model seçimiyle kullanılabilir.
+Groq/Gemini için model kurulum panelindeki **API anahtarı (yalnızca bu oturum)**
+maskeli alanına anahtarınızı girin; terminal ayarı veya yerel model indirme gerekmez.
+[Groq](https://console.groq.com/keys) / [Google AI Studio](https://aistudio.google.com/apikey)
+resmi anahtar sayfaları panelde de bulunur. Anahtar oturum belleğinde kalır;
+**Anahtarı temizle** alanı ve ortam yedeği kullanımını kapatır. Girilen anahtar
+ortam yedeğinden önceliklidir; sağlayıcı değişince silinir. Yerleşik model
+seçenekleri vardır; `HYBRIDDOC_GEMINI_MODELS` gerekli değildir. Varsayılan kapalıdır; arama yapıldığında arama çubuğunun hemen altında
 güdümlü adım kontrol listesiyle (**belge → kaynaklar → model kurulumu → kaynak onayı → bulut onayı → Cevap üret**)
 yer alır. Model kontrolleri uzun kaynak kartlarının arkasında gizlenmez; istek JSON'u varsayılan olarak daraltılmış
 alanda tutulur. Düğme devre dışı olduğunda somut gerekçe ve sonraki adım açıkça gösterilir.
-Yalnızca **Cevap üret** düğmesi istek gönderir. Google için belgeye özel açık onay gerekir.
+Yalnızca **Cevap üret** düğmesi istek gönderir. Groq/Google için belgeye ve sağlayıcıya özel açık onay gerekir. Yapılandırma hazır
+görünmesi bağlantı, API yetkisi veya cevap doğruluğu kanıtı değildir.
 [Türkçe kurulum, kaynak önizlemesi, sınırlar ve çevrimdışı simülasyon](docs/grounded-answers.md).
 
 ## 🎯 Proje Hedefleri ve Aşamalar

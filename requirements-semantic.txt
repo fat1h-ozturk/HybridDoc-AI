@@ -1,0 +1,2 @@
+# Optional local semantic retrieval runtime (BM25 does not require this).
+sentence-transformers==6.1.0

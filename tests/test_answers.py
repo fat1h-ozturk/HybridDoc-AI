@@ -78,9 +78,9 @@ def test_citation_validation_does_not_claim_semantic_truth():
     assert answers.validate_answer(json.dumps(abstained), evidence)['status'] == 'abstained'
 
 
-def test_configured_gemini_catalog_has_no_implicit_retired_default(monkeypatch):
+def test_gemini_presets_and_explicit_catalog_validation(monkeypatch):
     monkeypatch.delenv('HYBRIDDOC_GEMINI_MODELS', raising=False)
-    assert answers.gemini_models() == []
+    assert answers.gemini_models() == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
     monkeypatch.setenv('HYBRIDDOC_GEMINI_MODELS', 'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.8-flash')
     assert answers.gemini_models() == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
     monkeypatch.setenv('HYBRIDDOC_GEMINI_MODELS', 'bad/path?key=secret')
@@ -272,3 +272,36 @@ def test_local_model_context_budget_prevents_silent_evidence_truncation():
     with pytest.raises(answers.AnswerError, match='bağlam'):
         answers.generate_answer('Ollama', 'tiny:latest', 'capital?', evidence,
                                 transport=httpx.MockTransport(handle))
+
+
+@pytest.mark.parametrize('payload', [
+    None, [], 'models', 1, {}, {'models': None}, {'models': {}}, {'models': ''},
+    {'models': [None]}, {'models': ['tiny:latest']}, {'models': [1]}, {'models': [[]]},
+    {'models': [{}]}, {'models': [{'name': None}]}, {'models': [{'name': 1}]},
+    {'models': [{'name': ''}]}, {'models': [{'name': 'bad name'}]},
+    {'models': [{'remote_model': 'upstream'}]},
+    {'models': [{'name': None, 'remote_host': 'https://ollama.com'}]},
+    {'models': [{'name': 'bad name', 'remote_model': 'upstream'}]},
+    {'models': [{'name': 'foo:cloud', 'remote_model': []}]},
+    {'models': [{'name': 'foo:cloud', 'remote_host': {}}]},
+    {'models': [{'name': 'local', 'remote_model': False}]},
+])
+def test_malformed_inventory_is_rejected_before_remote_filtering(payload):
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, content=json.dumps(payload)))
+    with pytest.raises(answers.AnswerError, match='envanteri geçersiz'):
+        answers.ollama_models(transport=transport)
+
+
+@pytest.mark.parametrize('entry', [{'name': 'local'}, {'name': 'foo:cloud'}, {'name': 'alias', 'remote_model': 'upstream'}])
+def test_inventory_limit_includes_filtered_and_duplicate_entries(entry):
+    transport = httpx.MockTransport(lambda r: httpx.Response(200, json={'models': [entry] * 101}))
+    with pytest.raises(answers.AnswerError, match='envanteri geçersiz'):
+        answers.ollama_models(transport=transport)
+
+
+def test_valid_inventory_allows_empty_and_bounded_lists_and_deduplicates_local_names():
+    for models, expected in [([], []), ([{'name': 'local'}] * 100, ['local']),
+                             ([{'name': 'local', 'remote_model': None, 'remote_host': ''},
+                               {'name': 'foo:CLOUD'}, {'name': 'alias', 'remote_host': 'https://ollama.com'}], ['local'])]:
+        transport = httpx.MockTransport(lambda r: httpx.Response(200, json={'models': models}))
+        assert answers.ollama_models(transport=transport) == expected

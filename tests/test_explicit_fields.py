@@ -413,3 +413,85 @@ def test_source_band_retains_overlapping_wrapped_formula_group():
     assert groups[0]['answer_eligible'] is False
     assert all(f['answer_eligible'] is False for f in evidence[0]['formulas'])
     assert 'matematik' in answers.evidence_issue(evidence)
+
+
+@pytest.mark.parametrize('label,value', [('Tarih', '17/10/2026'), ('Telefon', '+90 555 123 45 67')])
+@pytest.mark.parametrize('split', [False, True])
+def test_ordinary_native_date_and_phone_fields_pass_without_rewriting_evidence(label, value, split):
+    import copy
+    import hashlib
+
+    entries = [(35, 100, label + ':'), (185, 100, value)] if split else [(35, 100, f'{label}: {value}')]
+    data = native_pdf(entries)
+    _, results, evidence = evidence_for(data, label)
+    item = evidence[0]
+    assert item['association'] == 'explicit_same_row'
+    assert item['field_relation']['value'] == value
+    assert not item['formulas'] and not item['formula_groups']
+    before = copy.deepcopy(item)
+    assert answers.evidence_issue([item]) is None
+    assert item == before
+    assert item['text'] == results[0]['source_context']['text']
+    assert item['source_sha256'] == hashlib.sha256(data).hexdigest()
+    assert item['answer_eligible'] is False
+    reply = {'status': 'answered', 'answer': value,
+             'citations': [{'source_id': item['id'], 'quote': item['field_relation']['quote']}]}
+    assert answers.validate_answer(json.dumps(reply), [item]) == reply
+    reply['citations'][0]['quote'] = value
+    with pytest.raises(answers.AnswerError):
+        answers.validate_answer(json.dumps(reply), [item])
+
+
+@pytest.mark.parametrize('label,value', [
+    ('Tarih', '31/02/2026'), ('Tarih', '17/10/2026 + 1'),
+    ('Tarih', '17/10'), ('Tarih', '17/10/2026/2'),
+    ('Telefon', '+90 555 123 45 67 + 1'), ('Telefon', '+90 555 123'),
+    ('Telefon', '++90 555 123 45 67'), ('Telefon', '+90 555 123 45 67 ext 2'),
+    ('Result', '17/10/2026'), ('Result', '+90 555 123 45 67'),
+    ('Tarih', '17 / 10'), ('Telefon', '+ 90'),
+])
+def test_ordinary_field_exemption_rejects_malformed_values_and_unknown_labels(label, value):
+    _, _, evidence = evidence_for(native_pdf([(35, 100, f'{label}: {value}')]), label)
+    assert evidence
+    assert 'matematik' in answers.evidence_issue(evidence)
+
+
+@pytest.mark.parametrize('label,value', [('Tarih', '17/10/2026'), ('Telefon', '+90 555 123 45 67')])
+@pytest.mark.parametrize('nearby', ['2 / 3', '+ 1', 'x = y'])
+def test_ordinary_field_exemption_still_scans_nearby_source_text(label, value, nearby):
+    _, _, evidence = evidence_for(native_pdf([(35, 100, f'{label}: {value}'), (35, 120, nearby)]), label)
+    assert nearby in evidence[0]['text']
+    assert 'matematik' in answers.evidence_issue(evidence)
+
+
+@pytest.mark.parametrize('metadata', ['formulas', 'formula_groups'])
+def test_ordinary_field_exemption_never_overrides_formula_metadata(metadata):
+    _, _, evidence = evidence_for(native_pdf([(35, 100, 'Tarih: 17/10/2026')]), 'Tarih')
+    evidence[0][metadata] = [{'id': 'native-formula', 'answer_eligible': False}]
+    assert 'matematik' in answers.evidence_issue(evidence)
+    with pytest.raises(answers.AnswerError):
+        answers.confirm_source_passage(evidence, evidence[0]['id'], 'Tarih')
+
+
+@pytest.mark.parametrize('mutation', ['association', 'missing-relation', 'quote', 'value', 'label', 'duplicate-line'])
+def test_ordinary_field_exemption_requires_matching_complete_native_relation(mutation):
+    _, _, evidence = evidence_for(native_pdf([(35, 100, 'Tarih: 17/10/2026')]), 'Tarih')
+    item = evidence[0]
+    if mutation == 'association':
+        item['association'] = 'not_inferred'
+        item['requires_source_review'] = False
+    elif mutation == 'missing-relation':
+        del item['field_relation']
+    elif mutation == 'duplicate-line':
+        item['text'] += '\n' + item['text']
+    else:
+        item['field_relation'][mutation] = {'quote': '17/10/2026', 'value': '18/10/2026', 'label': 'Result'}[mutation]
+    assert 'matematik' in answers.evidence_issue(evidence)
+    with pytest.raises(answers.AnswerError):
+        answers.confirm_source_passage(evidence, item['id'], 'Tarih')
+
+
+@pytest.mark.parametrize('text', ['17/10/2026', '+90 555 123 45 67', '2 / 3', '2 - 1', '2 + 1'])
+def test_bare_numeric_text_never_gets_an_ordinary_field_exemption(text):
+    _, _, evidence = evidence_for(native_pdf([(35, 100, text)]), text)
+    assert evidence and 'matematik' in answers.evidence_issue(evidence)

@@ -1,11 +1,31 @@
 """Small opt-in Streamlit panel; network only inside explicit button handlers."""
-import os
-
 import streamlit as st
 
 from src.answers import (AnswerError, SYSTEM_PROMPT, build_evidence, evidence_issue,
                          confirm_source_passage, confirm_source_relation, evidence_fingerprint, math_evidence_issue,
-                         gemini_models, generate_answer, ollama_models, relation_choices, request_preview)
+                         GROQ_MODELS, gemini_models, generate_answer, ollama_models, relation_choices, request_preview, resolve_api_key)
+
+
+def _reset_model_setup():
+    for key in ('generated_answer', 'answer_error', 'answer_scope',
+                'local_models', 'inventory_error'):
+        st.session_state.pop(key, None)
+    # Push the reset to the browser as well as clearing server-side consent.
+    st.session_state['cloud_consent'] = False
+
+
+def _change_provider():
+    _reset_model_setup()
+    for key in ('gemini_model', 'groq_model', 'ollama_model'):
+        st.session_state.pop(key, None)
+    st.session_state['provider_api_key'] = ''
+    st.session_state['use_env_key'] = True
+
+
+def _clear_api_key():
+    _reset_model_setup()
+    st.session_state['provider_api_key'] = ''
+    st.session_state['use_env_key'] = False
 
 
 def _format_step_checklist(
@@ -38,9 +58,9 @@ def _format_step_checklist(
                 lines.append("3. **Sağlayıcı / model kurulumu:** ○ Yerel model seçilmedi ('Yerel model listesini oku / yenile' düğmesini kullanın)")
         else:
             if configured:
-                lines.append(f"3. **Sağlayıcı / model kurulumu:** ✓ Ortam hazır ({model}) — API bağlantısı/yetki otomatik sınanmaz")
+                lines.append(f"3. **Sağlayıcı / model kurulumu:** ✓ API yapılandırması hazır ({model}) — API bağlantısı/yetki otomatik sınanmaz")
             else:
-                lines.append("3. **Sağlayıcı / model kurulumu:** ○ Ortam yapılandırması eksik (GEMINI_API_KEY veya HYBRIDDOC_GEMINI_MODELS)")
+                lines.append("3. **Sağlayıcı / model kurulumu:** ○ API anahtarı veya model eksik (Aşağıdaki maskeli alana anahtarı girin)")
 
     step_num = 4
     if needs_confirmation:
@@ -50,11 +70,12 @@ def _format_step_checklist(
             lines.append(f"{step_num}. **Kaynak onayı:** ○ Onay bekleniyor (Aşağıdaki kaynak onayı formunu doldurun)")
         step_num += 1
 
-    if generation_enabled and provider == "Gemini API":
+    if generation_enabled and provider in ("Gemini API", "Groq API"):
+        destination = "Google" if provider == "Gemini API" else "Groq"
         if consent:
-            lines.append(f"{step_num}. **Bulut veri onayı:** ✓ Google aktarım onayı verildi")
+            lines.append(f"{step_num}. **Bulut veri onayı:** ✓ {destination} aktarım onayı verildi")
         else:
-            lines.append(f"{step_num}. **Bulut veri onayı:** ○ Google aktarım onayı bekleniyor (Onay kutusunu işaretleyin)")
+            lines.append(f"{step_num}. **Bulut veri onayı:** ○ {destination} aktarım onayı bekleniyor (Onay kutusunu işaretleyin)")
         step_num += 1
 
     if can_generate:
@@ -78,7 +99,8 @@ def render_answer_panel(results: list, question: str, document=None):
         ))
         return
 
-    provider = st.selectbox('Sağlayıcı', ['Ollama', 'Gemini API'], key='answer_provider')
+    provider = st.selectbox('Sağlayıcı', ['Groq API', 'Gemini API', 'Ollama'], key='answer_provider',
+                            on_change=_change_provider)
     evidence, omitted = build_evidence(results)
     if omitted:
         st.warning(f'{omitted} kaynak boş veya kanıt bütçesini aştığı için gönderimden çıkarıldı. '
@@ -159,6 +181,7 @@ def render_answer_panel(results: list, question: str, document=None):
         st.text(SYSTEM_PROMPT)
 
     model, configured, consent = None, False, False
+    api_key = None
     models = []
     if provider == 'Ollama':
         st.caption('Sabit yerel adres: http://127.0.0.1:11434. Model indirme/servis başlatma yapılmaz. '
@@ -197,44 +220,45 @@ def render_answer_panel(results: list, question: str, document=None):
                 "Servis çalıştıktan sonra yukarıdaki **'Yerel model listesini oku / yenile'** düğmesine basın."
             )
     else:
-        st.warning('Gemini API seçilirse soru ve önizlemede gösterilen seçili kaynak alıntıları '
-                   'Google’a gönderilir. Ücret/kota ve Google veri koşulları geçerlidir. '
-                   'Sağlayıcı seçmek gönderim yapmaz; bu belge için onay ve Cevap üret gerekir.')
-        consent = st.checkbox('Bu belge için önizlemedeki soru ve kaynakların Google’a gönderilmesine onay veriyorum.',
-                              key='cloud_consent')
+        destination = 'Google' if provider == 'Gemini API' else 'Groq'
+        key_page = ('https://aistudio.google.com/apikey' if provider == 'Gemini API'
+                    else 'https://console.groq.com/keys')
+        st.caption('API ile bulut modeli: yerel model indirme veya Ollama kurulumu gerekmez. '
+                   'Anahtar yalnızca bu oturumun belleğinde tutulur; dosyaya kaydedilmez. '
+                   'Sağlayıcı değişince silinir; oturumu temizlemek de anahtarı siler.')
+        st.markdown(f'[Resmi {provider} anahtar sayfası]({key_page})')
+        entered_key = st.text_input('API anahtarı (yalnızca bu oturum)', type='password',
+                                   key='provider_api_key', max_chars=512, on_change=_reset_model_setup)
+        use_env = st.checkbox('Alan boşsa seçili sağlayıcının ortam anahtarını kullan',
+                             value=True, key='use_env_key', on_change=_reset_model_setup)
+        st.button('Anahtarı temizle (ortam kullanımını da kapat)', key='clear_api_key',
+                  on_click=_clear_api_key)
+        st.caption('Girilen anahtar ortam anahtarından önceliklidir. Ortam anahtarının değeri gösterilmez. '
+                   'Anahtar girmek veya model seçmek bağlantı kurmaz; anahtarı sohbette paylaşmayın.')
         try:
-            models = gemini_models()
+            models = gemini_models() if provider == 'Gemini API' else list(GROQ_MODELS)
         except AnswerError as exc:
-            models = []
             st.error(str(exc))
         if models:
-            model = st.selectbox('Gemini modeli (yapılandırılmış katalog)', models, key='gemini_model')
+            model = st.selectbox('Gemini modeli' if provider == 'Gemini API' else 'Groq modeli (strict JSON)',
+                                 models, key='gemini_model' if provider == 'Gemini API' else 'groq_model',
+                                 on_change=_reset_model_setup)
         else:
-            st.info('HYBRIDDOC_GEMINI_MODELS eksik/boş: resmi katalogdaki desteklenen model kimliklerini '
-                    'ortamda virgülle ayırın. Otomatik bulut model seçimi yapılmaz.')
-        configured = bool(model and os.getenv('GEMINI_API_KEY', '').strip())
-        if not os.getenv('GEMINI_API_KEY', '').strip():
-            st.info('GEMINI_API_KEY eksik. Anahtarı yerel ortamda ayarlayın; sohbetten paylaşmayın. '
-                    'AGY aboneliği API erişimi anlamına gelmez.')
-        with st.expander('Gemini API anahtarı ve ortam kurulum rehberi (yerel terminal)', expanded=not configured):
-            st.markdown(
-                "**Başlangıç Rehberi: Gemini API Kurulumu (Yerel Terminal)**\n\n"
-                "Güvenlik gereği API anahtarı web arayüzüne **yazılmaz** ve kaydedilmez. Anahtar yalnızca uygulamayı başlattığınız terminal oturumundaki ortam değişkenlerinden okunur.\n\n"
-                "**Zsh / Bash terminalinizde çalıştırın:**\n"
-                "```zsh\n"
-                "# 1. API anahtarını tanımlayın (geçmişe yazmadan güvenle girmek için):\n"
-                'read -s "GEMINI_API_KEY?Gemini API anahtarı (yerel): " && export GEMINI_API_KEY\n\n'
-                "# Veya doğrudan atayın:\n"
-                'export GEMINI_API_KEY="AIzaSy..."\n\n'
-                "# 2. Desteklenen Gemini model kataloğunu virgülle ayırarak tanımlayın:\n"
-                'export HYBRIDDOC_GEMINI_MODELS="gemini-2.5-flash,gemini-3.5-flash-lite,gemini-3.8-flash"\n\n'
-                "# 3. Ardından bu terminalde uygulamayı yeniden başlatın:\n"
-                "python -m streamlit run apps/workbench.py --server.address 127.0.0.1 --browser.gatherUsageStats false --client.toolbarMode minimal\n"
-                "```\n\n"
-                "> **Önemli Hatırlatma:** Ortam değişkenleri tanımlandığında arayüzde 'Yapılandırma hazır' görünür. "
-                "Ancak Google sunucusuna önceden bağlantı veya yetki testi yapılmaz (kota/yetki otomatik prob edilmez). "
-                "Gerçek API çağrısı yalnızca siz açıkça **Cevap üret** düğmesine bastığınızda ve onay verdiğinizde yapılır."
-            )
+            st.info('Model listesi boş/geçersiz. Gemini ortam kataloğunu düzeltin veya kaldırıp '
+                    'yerleşik güncel seçenekleri kullanın. Başka modele otomatik geçilmez.')
+        st.caption('Model listesi yerel önayarlardır; listeyi göstermek API çağrısı yapmaz. '
+                   'Hesabınızın model erişimi veya kotası henüz sınanmadı.')
+        try:
+            api_key = resolve_api_key(provider, entered_key or (None if use_env else ''))
+            configured = bool(model)
+        except AnswerError as exc:
+            api_key = ''
+            st.info(str(exc))
+        st.warning(f'{provider}: soru ve önizlemedeki seçili kaynak alıntıları {destination}’a gönderilir. '
+                   'Ücret/kota ve sağlayıcının veri koşulları geçerlidir. '
+                   'Yalnızca bu belge ve sağlayıcı için onay ardından Cevap üret gönderim yapar.')
+        consent = st.checkbox(f'Bu belge için önizlemedeki soru ve kaynakların {destination}’a gönderilmesine onay veriyorum.',
+                              key='cloud_consent')
 
     if configured:
         st.caption('Yapılandırma hazır. Sağlayıcı bağlantısı, API yetkisi ve model erişimi henüz '
@@ -258,19 +282,16 @@ def render_answer_panel(results: list, question: str, document=None):
             disabled_reasons.append('Yerel model seçilmedi veya Ollama servisine erişilemedi.')
             next_actions.append("'Yerel model listesini oku / yenile' düğmesine basın (servis çalışmıyorsa terminalde `ollama serve` başlatın).")
         else:
-            if not os.getenv('GEMINI_API_KEY', '').strip():
-                disabled_reasons.append('GEMINI_API_KEY ortam değişkeni eksik.')
-                next_actions.append("Terminalde API anahtarını tanımlayın: `export GEMINI_API_KEY=\"...\"` (Aşağıdaki 'Gemini API anahtarı ve ortam kurulum rehberi' açılır alanına bakın).")
-            if not models:
-                disabled_reasons.append('HYBRIDDOC_GEMINI_MODELS ortam değişkeni eksik veya boş.')
-                next_actions.append('Terminalde model listesini tanımlayın: `export HYBRIDDOC_GEMINI_MODELS="gemini-2.5-flash"`')
-            elif not model:
-                disabled_reasons.append('Gemini modeli seçilmedi.')
-                next_actions.append('Yukarıdaki model açılır kutusundan bir model seçin.')
+            if not api_key:
+                disabled_reasons.append('Seçili sağlayıcı için kullanılabilir API anahtarı yok.')
+                next_actions.append('Model kurulum panelindeki maskeli API anahtarı alanını doldurun.')
+            if not model:
+                disabled_reasons.append('Desteklenen model seçilmedi.')
+                next_actions.append('Yukarıdaki model listesini kontrol edip model seçin.')
 
-    if provider == 'Gemini API' and not consent:
+    if provider in ('Gemini API', 'Groq API') and not consent:
         disabled_reasons.append('Bulut veri aktarımı onayı verilmedi.')
-        next_actions.append("'Bu belge için önizlemedeki soru ve kaynakların Google’a gönderilmesine onay veriyorum' kutusunu işaretleyin.")
+        next_actions.append(f'Bu belge için {destination} aktarım onayı kutusunu işaretleyin.')
 
     if issue:
         disabled_reasons.append(f'Kaynak kanıt engeli: {issue}')
@@ -318,7 +339,7 @@ def render_answer_panel(results: list, question: str, document=None):
         st.session_state.pop('generated_answer', None)
         try:
             with st.spinner('Seçili sağlayıcıdan cevap bekleniyor…'):
-                st.session_state['generated_answer'] = generate_answer(provider, model, question, evidence, consent=consent)
+                st.session_state['generated_answer'] = generate_answer(provider, model, question, evidence, consent=consent, api_key=api_key)
             st.session_state.pop('answer_error', None)
         except AnswerError as exc:
             st.session_state['answer_error'] = str(exc)

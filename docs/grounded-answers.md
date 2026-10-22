@@ -4,10 +4,10 @@ Arama ve kaynak inceleme varsayılan olarak model kullanmaz. Cevap üretimi
 isteğe bağlıdır: **Kaynakları ara → Cevap üretimini etkinleştir → sağlayıcı ve
 model seç → kaynakları seç, gerekirse kaynak onayı ver → önizlemeyi incele → Cevap üret**.
 Arama yapıldığında cevap ve model denetimleri arama çubuğunun hemen altında görünür
-ve Türkçe adım kontrol listesi (**belge → kaynaklar → sağlayıcı/model kurulumu → kaynak onayı (yalnızca belirsiz kaynak varsa) → bulut onayı (yalnızca Gemini) → Cevap üret**) ile yönlendirilir.
+ve Türkçe adım kontrol listesi (**belge → kaynaklar → sağlayıcı/model kurulumu → kaynak onayı (yalnızca belirsiz kaynak varsa) → bulut onayı (Groq/Gemini) → Cevap üret**) ile yönlendirilir.
 Model kontrolleri uzun kaynak kartlarının arkasında kaybolmaz; istek JSON'u varsayılan olarak
 daraltılmış açılır alanda tutulur. Düğme devre dışı olduğunda somut engel gerekçesi ve sonraki desteklenen adım düğme yanında bildirilir.
-Etkinleştirme sırasında varsayılan sağlayıcı **Ollama** olur. Sağlayıcı/model
+Etkinleştirme sırasında ilk sağlayıcı seçeneği **Groq API** olur. Sağlayıcı/model
 seçimi, sayfa seçimi, normal yeniden çizim veya arama cevap isteği göndermez.
 Buluta otomatik geçiş yoktur. Her yeni cevap için düğmeye tekrar basmak gerekir.
 
@@ -20,7 +20,72 @@ Mevcut kaynak kartları, görüntü kırpımları, sayfa/parça/formül inceleme
 kaynak indirmeleri aynı şekilde kullanılabilir. Model cevabı kaynak indirmesine
 veya HTML raporuna eklenmez.
 
-## Yerel Ollama
+## Groq veya Gemini API — arayüzden kurulum
+
+Yerel model indirme, Ollama veya terminalde anahtar/model tanımlama gerekmez.
+Arama ve kaynak incelemesi anahtarsız kullanılabilir.
+
+1. **Demo PDF** seçin veya kendi belgenizi yükleyip **Kaynakları ara** yapın;
+   **Cevap üretimini etkinleştir** kutusunu işaretleyin.
+2. **Groq API** veya **Gemini API** seçin. Anahtarınızı yalnızca resmi
+   [Groq anahtar sayfasından](https://console.groq.com/keys) veya
+   [Google AI Studio’dan](https://aistudio.google.com/apikey) alın.
+   **API anahtarı (yalnızca bu oturum)** adlı maskeli alana girin.
+   Sohbete, Git’e veya komut satırı argümanına yapıştırmayın.
+3. Modeli listeden seçin. Groq için `openai/gpt-oss-20b` ve
+   `openai/gpt-oss-120b`, Gemini için `gemini-3.5-flash-lite` ve
+   `gemini-3.8-flash` yerel önayarları sunulur. Listeyi göstermek veya
+   anahtarı girmek ağ isteği yapmaz; model/anahtar erişimi sınanmış değildir.
+   Hesabınızın model izni, ücreti ve kotası sağlayıcıya bağlıdır.
+4. Gönderilecek kaynakları ve tam istek önizlemesini inceleyin. Belirsiz
+   metinlerde görüntü kırpımı üzerinden tam pasaj veya etiket–değer onayı
+   gerekir. Matematik engeli onayla kaldırılamaz.
+5. Seçili sağlayıcının adını gösteren **bu belge için** bulut onayını verin;
+   **Cevap üret** düğmesine basın. Yalnızca bu düğme soru ve seçili kanıtı
+   gönderir. PDF dosyası, görseller ve diğer sayfalar yüklenmez. Sağlayıcının
+   veri koşulları ve ücret/kotası geçerlidir.
+
+Girilen anahtar yalnızca bu Streamlit oturumunun belleğinde tutulur;
+`.env`, disk, önbellek, rapor veya indirmelere yazılmaz. Tarayıcıdan yerel
+Streamlit sunucusuna geçer; arayüzü internete açmayın. Ortam anahtarı varsa
+alan boşken ve **Alan boşsa seçili sağlayıcının ortam anahtarını kullan**
+seçiliyken kullanılabilir. Değeri hiçbir zaman alana doldurulmaz/gösterilmez.
+Girilen anahtar önceliklidir. **Anahtarı temizle** alanı boşaltır ve ortam
+kullanımını kapatır; tekrar açmak açık bir tercihtir. Sağlayıcı değişimi alanı
+siler; **Oturumu temizle** bütün oturum verisini siler. Başka oturuma veya
+sağlayıcıya anahtar aktarılmaz.
+
+Anahtar/sağlayıcı/model değişince eski cevap ve bulut onayı sıfırlanır.
+Bulut onayı belge+sağlayıcı içindir; belge değişiminde yeniden gerekir.
+Kaynak onayı ayrıca soru ve tam kanıta bağlıdır; kaynak/soru değişiminde
+geçersizleşir. Arama, seçim, anahtar girişi, kaynak onayı ve normal yeniden
+çizim cevap isteği göndermez. Başka sağlayıcıya/modele sessiz geçiş yoktur.
+
+İleri kullanımda `GEMINI_API_KEY` veya `GROQ_API_KEY` ortam yedeği korunur.
+`HYBRIDDOC_GEMINI_MODELS` yalnızca isteğe bağlı katalog geçersiz kılmadır;
+temel kullanım için gerekmez. Boş/bozuk katalog engel gösterir; başka model
+seçilmez. Kaldırıldığında yerleşik liste kullanılır. Model erişimi değişirse
+[resmi Gemini kataloğunu](https://ai.google.dev/gemini-api/docs/models) kontrol edin.
+
+Anahtar yalnızca sabit resmi endpoint’e auth başlığıyla eklenir:
+Groq `https://api.groq.com/openai/v1/chat/completions` için `Authorization: Bearer`,
+Gemini `https://generativelanguage.googleapis.com/v1beta/models/…:generateContent`
+için `x-goog-api-key`. URL veya içerik önizlemesine eklenmez. Keyifî endpoint,
+proxy ortamı, yönlendirme ve otomatik yeniden deneme kullanılmaz.
+401/403 için anahtar ve proje/model iznini; 404 için model erişimini; 429 için
+kota/hız sınırını kontrol edin. Zaman aşımında tekrar denemek için açıkça
+düğmeye basın. Ham servis hata gövdeleri gösterilmez.
+Bağlantı sınırı 2 saniye, üretim okuma sınırı 45 saniye; yanıt en çok 64 KiB,
+üretim isteği en çok 1500 çıktı tokenıdır.
+
+Groq strict JSON şeması yalnızca belgelenmiş GPT‑OSS 20B/120B seçeneklerinde
+kullanılır; diğer Groq modelleri kabul edilmez. Şema desteği kaynak doğruluğu
+anlamına gelmez. Aynı deterministik kaynak kimliği, tam alıntı ve kullanıcı
+onayı denetimleri üç sağlayıcı için de uygulanır. Yapılandırma, bağlantı/API
+yetkisi veya gerçek cevap doğruluğu kanıtı değildir; **AGY aboneliği de API
+kotası kanıtı değildir**.
+
+## Yerel Ollama — isteğe bağlı
 
 Ollama ayrıca kurulmuş, `127.0.0.1:11434` üzerinde çalışıyor ve bir **yerel**
 model önceden indirilmiş olmalı. Kurulum/model indirme bu uygulamanın işi
@@ -28,7 +93,7 @@ değildir; resmi [Ollama belgelerini](https://docs.ollama.com/quickstart) izleyi
 Model seçimini kendi RAM/VRAM kapasitenize göre yapın; bu proje herhangi bir
 modelin donanıma sığdığını veya iyi Türkçe cevap verdiğini ölçmüş değildir.
 
-1. Belgeyi aradıktan sonra cevap üretimini etkinleştirin; **Ollama** seçili kalır.
+1. Belgeyi aradıktan sonra cevap üretimini etkinleştirin; **Ollama** seçin.
 2. **Yerel model listesini oku / yenile** düğmesine basın. Bu yalnızca
    `GET /api/tags` envanteridir; soru, belge veya üretim isteği içermez.
 3. Listelenen kurulu modellerden birini seçin. Liste boşsa uygun yerel model
@@ -51,59 +116,13 @@ daha küçük bağlamla sınırlanır. Fazla büyükse tam kaynakları azaltın;
 arka planda kesme yapılmaz. Bu kontrol donanıma sığma garantisi değildir.
 Uygulama hiçbir servisi başlatmaz/durdurmaz ve model indirmez.
 
-## Gemini API
-
-Google’a gönderim isteğe bağlı ve belgeye özel onaylıdır. Soru ve önizlemede
-seçili metinler Google’a gider; PDF dosyası/görüntüler/tüm belge yüklenmez.
-Google veri koşulları ve proje ücret/kotası geçerlidir. Hassas belge için bu
-seçeneği kullanmadan önce bu aktarımı değerlendirin.
-
-1. Gemini API erişimi olan kendi Google projenizi ve anahtarınızı yerelde
-   yapılandırın. **AGY aboneliği API erişimi/kotası kanıtı değildir.** Anahtarı
-   sohbete, Git’e veya komut satırı argümanına yapıştırmayın. Güvenlik gereği
-   anahtar web arayüzüne yazılmaz ve kaydedilmez. Örneğin Zsh veya Bash'te
-   anahtarı ekrana ve geçmişe yazmadan ortam değişkenine almak için:
-
-   ```zsh
-   read -s "GEMINI_API_KEY?Gemini API anahtarı (yerel): " && export GEMINI_API_KEY
-   # veya:
-   export GEMINI_API_KEY="AIzaSy..."
-   ```
-
-2. [Güncel resmi model kataloğundan](https://ai.google.dev/gemini-api/docs/models)
-   hesabınızın desteklediği metin modellerini seçip aynı terminalde tanımlayın.
-   15 Ekim 2026’da katalogda bulunan kimliklerle yapılandırma örneği:
-
-   ```bash
-   export HYBRIDDOC_GEMINI_MODELS='gemini-3.5-flash-lite,gemini-3.8-flash'
-   ```
-
-   Bu yalnızca yapılandırma örneğidir; model erişimi/ücreti canlı test edilmedi.
-   Liste uygulamaya gömülü değildir; katalog değişirse ortam listesini güncelleyin.
-   Liste boşsa otomatik veya eski bir model seçilmez. Uygulama anahtar/model
-   erişimini otomatik sorgulamaz; `GEMINI_API_KEY` eksikse açık yönlendirme gösterir.
-   Yapılandırılmış model/anahtar ve belge onayı bağlantı veya API yetkisi kanıtı
-   değildir. Arayüz kaynak uygunluğunu ayrıca denetler; gerçek erişim yalnızca
-   açık üretim isteğinde anlaşılır.
-3. Ortam değişkenlerini alan terminalden README’deki Streamlit komutunu çalıştırın.
-4. Arayüzde **Gemini API**, katalogdaki model ve kaynakları seçin. Google
-   gönderim açıklamasını okuyun; **bu belge için** onay kutusunu işaretleyin.
-   Onay vermek tek başına istek göndermez. **Cevap üret** düğmesine basın.
-
-Anahtar sadece sunucuda `x-goog-api-key` başlığına eklenir; URL/önizleme/indirilen
-kaynaklarda bulunmaz. Ham servis hata gövdeleri gösterilmez. Otomatik yeniden
-deneme yoktur. Hız/kota sınırı, erişim reddi, eksik model, zaman aşımı,
-bozuk/eksik JSON ve model reddi için güvenli hata gösterilir. Bağlantı zaman
-sınırı 2 saniye; envanter okuma sınırı 5, üretim okuma sınırı 45 saniyedir.
-Yanıt gövdesi en çok 64 KiB; üretim çıktısı en çok 1500 token istenir.
-
 ## Kanıt, alıntı ve sınırlar
 
 - En çok beş kaynak seçilebilir. Varsa **tam** `source_context`, yoksa özgün
   `excerpt` kullanılır. Kaynak başına 4000, metadata dahil toplam 16000 karakter
   bütçesi uygulanır. Bütçeyi aşan kaynak **bütün olarak çıkarılır** ve sayı
   gösterilir; kesilerek alan ilişkisi değiştirilmez. Soru 1–2000 karakterdir.
-- Önizlemedeki JSON her iki sağlayıcıya da aynı kullanıcı içeriği olarak gider;
+- Önizlemedeki JSON üç sağlayıcıya da aynı kullanıcı içeriği olarak gider;
   sabit model talimatı ayrıca açılabilir. Her kaynağın belge özeti/parça/sayfadan
   türetilen sabit kimliği ve sayfası vardır. Dosya adı bulut içeriğine eklenmez.
 - Model cevabı `answered` veya `abstained`, cevap metni ve kaynak kimliği +
@@ -157,7 +176,7 @@ Yanıt gövdesi en çok 64 KiB; üretim çıktısı en çok 1500 token istenir.
   **tam kesit metni** alıntısı gerektirir; kısmi veya uydurma alıntı reddedilir.
   Kaynak/seçim/soru/belge veya onay türü değişirse onay ve eski cevap silinir.
   Etiket/değer seçimini değiştirmek yeniden ilişki onayı gerektirir.
-  Onay veya yeniden çizim HTTP çağrısı yapmaz; ayrıca **Cevap üret** ve Gemini
+  Onay veya yeniden çizim HTTP çağrısı yapmaz; ayrıca **Cevap üret** ve Groq/Gemini
   için belge gönderim onayı gerekir. Formül engeli iki onayla da aşılamaz.
 - Formül adayları/grupları veya seçili kesitte matematik gösterimi varsa üretim
   yapılmaz. Metin eşleşmesi tam kaynak bandına genişletilirken bantla örtüşen
@@ -166,11 +185,14 @@ Yanıt gövdesi en çok 64 KiB; üretim çıktısı en çok 1500 token istenir.
   `math_status`, `detection_status`, `answer_eligible=false`, formül ve inceleme
   uyarıları korunur. Formülsüz bir metin pasajı aynı sayfadaki başka formül
   yüzünden matematik cevabı olarak sunulmaz; modelden formül çözmesi istenmez.
+  Yalnızca seçili `explicit_same_row` ilişkisindeki dar formatlı satırlar (`Tarih`/`Date` için iki basamaklı gün ve ay ile geçerli `GG/AA/YYYY` takvim tarihi; `Telefon`/`Phone`/`Telephone` için 1–3 basamaklı ülke kodu ve tek boşlukla ayrılan 3/3/2/2 basamaklı gruplar, ör. `+90 555 123 45 67`) matematik taramasından muaf tutulur; diğer tarih/telefon biçimleri veya yalın değerler matematik engeline takılabilir. Formül engelleri ve `answer_eligible=false` durumu değişmez.
 - Kaynak metin ve soru güvenilmeyen veri kabul edilir. İstem kaynak içindeki
   talimatların uygulanmasını yasaklar; hiçbir araç/çalıştırma yetkisi yoktur.
   Model cevabı ve alıntılar düz metin gösterilir.
 - Belge değişince onay ve cevap silinir. Yeni arama, kaynak/model/sağlayıcı
   değişikliği eski cevabı kaldırır. Oturumu temizlemek tüm oturum verisini siler.
+  Arama dizini (BM25) ve açık alanlar oturumda ilk geçerli aramada hazırlanarak
+  yeniden kullanılır; belge veya oturum değişince temizlenir, paylaşılan önbellek veya durum yoktur.
 - BM25 hâlâ sözcük aramasıdır; Türkçe iyelik ekleri ve genel etiket eşitlikleri
   düzeltilmiş değildir. LLM, getirilmeyen bir bilgiyi bulmuş sayılmaz. Güvenilir
   genel RAG, form ilişkileri ve formül doğruluğu bu kilometre taşının iddiası değildir.
@@ -179,7 +201,7 @@ Yanıt gövdesi en çok 64 KiB; üretim çıktısı en çok 1500 token istenir.
 
 ```bash
 python -m pytest tests/test_answer_demo.py -q -s
-python -m pytest tests/test_answers.py tests/test_explicit_fields.py tests/test_source_confirmation.py tests/test_workbench_ui.py -q
+python -m pytest tests/test_answers.py tests/test_cloud_setup.py tests/test_explicit_fields.py tests/test_source_confirmation.py tests/test_workbench_ui.py -q
 python -m pytest -q
 ```
 
@@ -187,17 +209,20 @@ python -m pytest -q
 `Father: Orhan Example` alanı, eksik nüfus bilgisi, iki sütunlu tamamen uydurma
 form ve doğrulanmamış formül. PDF’ler testte üretilir. Cevap metinleri test
 fikstürüdür; **gerçek çıkarım değildir**. HTTPX `MockTransport` kullanılır;
-Ollama/Gemini’ye bağlantı, API kotası, model indirme veya özel öğrenci belgesi yoktur.
-Streamlit AppTest; seçim, tam gönderim içeriği, onay/reset, normal yeniden
+Ollama/Gemini/Groq’a bağlantı, API kotası, model indirme veya özel öğrenci belgesi yoktur.
+Groq sınır testleri de sahte anahtarlarla HTTPX üzerinden yürütülür.
+Streamlit AppTest; maskeli alan, oturum/sağlayıcı ayrımı, temizleme, seçim, tam gönderim içeriği, onay/reset, normal yeniden
 çizimde çağrı olmaması, alıntılar, hata ve çekimserlik yollarını çalıştırır.
 Ayrık native span + iki nokta alanları için Türkçe doğal soru, anne/baba/öğrenci
 ayrımı, boş/yinelenen/çelişen alanlar, sütun/çizim sırası, sayfa rotasyonu,
 sarılmış etiket, farklı satır ve formül korumaları sentetik PDF’lerle sınanır.
 Donanım performansı ve gerçek model kalitesi bu testlerle ölçülmez.
 
-## Resmi kaynaklar (15 Ekim 2026’da kontrol edildi)
+## Resmi kaynaklar (19 Ekim 2026’da kontrol edildi)
 
-API şekilleri için [Ollama chat](https://docs.ollama.com/api/chat),
+API şekilleri için [Groq API referansı](https://console.groq.com/docs/api-reference),
+[Groq model bazında strict JSON desteği](https://console.groq.com/docs/structured-outputs),
+[Ollama chat](https://docs.ollama.com/api/chat),
 [model listesi](https://docs.ollama.com/api/tags),
 [Ollama model metadata tipleri](https://github.com/ollama/ollama/blob/main/api/types.go),
 [Gemini generateContent](https://ai.google.dev/api/generate-content),
