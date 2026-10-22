@@ -1,6 +1,6 @@
 # Çevrimdışı Sayfa Getirme Değerlendirmesi (BM25 ve İsteğe Bağlı Yerel E5)
 
-Bu doküman, HybridDoc AI platformunun tek bir geliştirme dokümanı üzerindeki 20 soruluk çevrimdışı sayfa getirme (retrieval) temel hattını (varsayılan BM25 ve isteğe bağlı yerel dense E5) ve değerlendirme metodolojisini belgeler. Uygulamada isteğe bağlı Ollama/Gemini cevap üretimi bulunmakla birlikte, bu değerlendirme aracı herhangi bir cevap üretimi gerçekleştirmez ve arayüzdeki (UI) arama getirme mekanizması salt BM25 kalmaya devam eder; Chroma ve hibrit getirme içermez.
+Bu doküman, HybridDoc AI platformunun tek bir geliştirme dokümanı üzerindeki 20 soruluk çevrimdışı sayfa getirme (retrieval) temel hattını (varsayılan BM25 ve isteğe bağlı yerel dense E5) ve değerlendirme metodolojisini belgeler. Uygulamada isteğe bağlı Groq/Gemini/Ollama cevap üretimi bulunmakla birlikte, bu değerlendirme aracı herhangi bir cevap üretimi gerçekleştirmez. Çalışma masası BM25 varsayılanına ek olarak önceden hazırlanmış yerel E5'i de seçtirebilir; [arayüz hazırlık adımları](../README.md#yerel-pdf-çalışma-masası--hemen-çalıştırın) aynı sabit modeli kullanır. Chroma ve hibrit getirme içermez. Aşağıdaki dondurulmuş CLI ölçümleri UI veya cevap kalitesi değerlendirmesi değildir.
 
 ## Çalıştırma Komutları
 

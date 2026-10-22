@@ -26,14 +26,32 @@ class WorkbenchDocument:
     formula_pages: list
     search_chunks: list
     _searcher: BM25Searcher | None = field(default=None, init=False, repr=False, compare=False)
+    _dense_searcher: object | None = field(default=None, init=False, repr=False, compare=False)
     _explicit_fields: dict | None = field(default=None, init=False, repr=False, compare=False)
 
-    def search(self, question: str) -> list:
+    def search(self, question: str, *, engine: str = "bm25") -> list:
+        if engine not in ("bm25", "dense"):
+            raise ValueError("Desteklenmeyen arama yöntemi.")
         if not tokenize(question):
             raise ValueError("Soruya en az bir sözcük yazın.")
-        if self._searcher is None:
-            self._searcher = BM25Searcher(self.search_chunks)
-        results = self._searcher.search(question, top_k=5)
+        if engine == "bm25":
+            if self._searcher is None:
+                self._searcher = BM25Searcher(self.search_chunks)
+            results = self._searcher.search(question, top_k=5)
+        else:
+            try:
+                # Optional dependencies and model loading stay outside the default path.
+                from src.embeddings.local_e5 import LocalE5Encoder
+                from src.retrieval.semantic_search import DenseSearcher
+
+                if self._dense_searcher is None:
+                    self._dense_searcher = DenseSearcher(self.search_chunks, LocalE5Encoder())
+                results = self._dense_searcher.search(question, top_k=5)
+            except (ImportError, RuntimeError, OSError, ValueError) as exc:
+                raise RuntimeError(
+                    "Yerel E5 araması çalıştırılamadı. İsteğe bağlı bağımlılıkları ve sabit model "
+                    "önbelleğini hazırlayın; sorun sürerse BM25 seçin. Otomatik model indirilmedi."
+                ) from exc
         # Expand source evidence; explicit colon relations require native geometry.
         with pymupdf.open(stream=self.pdf_bytes, filetype="pdf") as pdf:
             if self._explicit_fields is None:

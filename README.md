@@ -4,7 +4,7 @@
 
 HybridDoc AI; dijital PDF'lerin yanı sıra taranmış sayfalar, ekran görüntüleri, tablolar ve şemalar içeren dokümanları işlemeyi, kaynak kanıtlarını (sayfa numarası, içerik türü, bounding box) doğrulamayı ve şeffaf referanslar sunmayı hedefleyen açık kaynaklı bir doküman zekâsı projesidir.
 
-Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (varsayılan BM25 ve isteğe bağlı yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve hibrit getirme sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
+Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, varsayılan BM25 / isteğe bağlı yerel E5 kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (BM25 ve yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve hibrit getirme sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
 
 Sistemin mimarisini, uçtan uca veri akışını ve koordinat temelli çalışma prensiplerini adım adım incelemek için [Mimari Rehber (Architecture Walkthrough)](docs/architecture_walkthrough.md) dokümanına göz atabilirsiniz.
 
@@ -46,13 +46,35 @@ mevcut CLI komutları aynı şekilde çalışır.
 5. **Oturumu temizle** belgeyi, sonuçları ve raporu arayüz oturumundan kaldırır.
 
 **Gösterilen şey:** belgenin söylediği özgün metne dayalı, çıkarımsız kaynak
-araması. En fazla beş tam pasaj BM25 ile sıralanır. Sıralama puanı güven,
-doğruluk veya olasılık değildir. Sorudaki aynı sözcükleri arar; Türkçe–İngilizce
-çeviri, anlamsal arama veya formül çözümü yapmaz. İsteğe bağlı LLM cevabı ayrı ve açık bir eylemdir; aşağıdaki kılavuza bakın. İngilizce demo için
+araması. En fazla beş tam pasaj varsayılan olarak BM25 ile sıralanır. Sıralama puanı güven,
+doğruluk veya olasılık değildir. BM25 sorudaki aynı sözcükleri arar; Türkçe–İngilizce
+çeviri, anlamsal arama veya formül çözümü yapmaz. İsteğe bağlı LLM cevabı ayrı ve açık bir eylemdir; aşağıdaki kılavuza bakın. BM25 ile İngilizce demo için
 İngilizce sözcük kullanın. Eşleşme bulunmaması konunun belge
 resimlerinde bulunmadığını kanıtlamaz. Boş soru için sözcük girin; native
 metinsiz/taranmış PDF için metin katmanı olan bir kopya seçin. Genel sayfa OCR'ı
 yoktur. Aşağıdaki isteğe bağlı yerel formül OCR yolu ayrıca ve açıkça çalıştırılır.
+
+**İsteğe bağlı yerel anlamsal arama:** uygulamayla aynı sanal ortamda,
+proje kök dizininden modeli bir kez açıkça hazırlayın:
+
+```bash
+python -m pip install -r requirements-semantic.txt
+python -m src.embeddings.local_e5 --download
+```
+
+İndirme yalnızca genel model dosyalarını alır. Ardından arayüzde **Arama yöntemi →
+Yerel E5 — anlamsal arama** seçin ve **Kaynakları ara** düğmesine basın.
+Seçim tek başına model yüklemez; ilk arama sabit modeli CPU üzerinde yerel
+önbellekten yükleyip belgeyi indeksler. Model veya bağımlılıklar eksikse kurulum
+mesajı gösterilir; otomatik indirme veya BM25'e sessiz geçiş yapılmaz.
+Arayüz varsayılan `.cache/embeddings/hub` önbelleğini kullanır; özel `--cache-dir`
+yalnızca CLI içindir. Belge vektörleri her oturumun belleğinde ayrı tutulur.
+E5 kosinüs benzerliği BM25 puanıyla karşılaştırılmaz; ilgisiz sorularda da en
+yakın pasajları döndürebilir ve 512 token sınırı uzun pasajların temsilini
+kısaltabilir. Özgün pasajlar tam gösterilir; formül uyarıları ve kaynak onayı
+gereksinimleri korunur. Yöntem değişikliği sonuçları, cevabı, kaynak onaylarını
+ve bulut aktarım onayını sıfırlar. E5'in genel üstünlüğü gösterilmemiştir;
+[20 soruluk karşılaştırmanın sınırlarını](docs/retrieval-evaluation.md) okuyun.
 
 Türkçe `Adı` / `adi` gibi I/ı/İ farkları eşleşir; iyelik ekleri çözülmez
 (`babasının` otomatik olarak `baba` olmaz). Alan ararken `Baba Adı` gibi

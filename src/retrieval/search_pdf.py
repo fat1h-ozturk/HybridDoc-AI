@@ -233,8 +233,12 @@ def format_search_results(
     results: List[Dict[str, Any]],
     query: str,
     file_path: str | Path | None = None,
+    *,
+    engine: str = "bm25",
 ) -> str:
     """Render human-readable UTF-8 search results or explicit no-evidence message."""
+    if engine not in ("bm25", "dense"):
+        raise ValueError("Unsupported search engine")
     doc_name = (
         Path(file_path).name
         if file_path
@@ -245,6 +249,9 @@ def format_search_results(
     if not results:
         lines.append(f'No matching source found in {doc_name} for query: "{query}"')
         lines.append(
+            "Note: Local E5 found no searchable native source chunks. This does not establish "
+            "that the topic is absent from the PDF; inspect page text and image/formula sources."
+            if engine == "dense" else
             "Note: This lexical keyword search found no positive matching source chunks "
             "in the extracted native text. This is NOT an assertion that the topic or fact "
             "is absent from the PDF (e.g. content may appear in unextracted raster/scanned images, "
@@ -255,6 +262,9 @@ def format_search_results(
     lines.append(f'Search Results for query: "{query}"')
     lines.append(f"Document: {doc_name} (Total matches: {len(results)})")
     lines.append(
+        "Note: Scores represent local E5 cosine similarity, not confidence, accuracy, or probabilities. "
+        "Nearest sources are returned even for unrelated questions; similarity does not establish evidence."
+        if engine == "dense" else
         "Note: Scores represent lexical relevance rankings (BM25), not confidence, accuracy, or probabilities."
     )
     lines.append("")

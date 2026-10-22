@@ -73,9 +73,9 @@ class BrowserWorkbench:
     def open_options(self, label):
         control = self.page.get_by_role('combobox', name=label, exact=True)
         control.fill('')
-        if control.get_attribute('aria-expanded') != 'true':
-            group = control.locator('xpath=ancestor::*[@role="group"][1]')
-            group.get_by_role('button', name='Open', exact=True).click()
+        # Use the focused input so viewport scrolling cannot dismiss a menu
+        # between reading aria-expanded and clicking its toggle button.
+        control.press('ArrowDown')
         playwright.expect(self.page.get_by_role('listbox')).to_be_visible()
 
     def click(self, text):

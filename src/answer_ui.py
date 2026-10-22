@@ -40,11 +40,12 @@ def _format_step_checklist(
     confirmation_done: bool = False,
     consent: bool = False,
     can_generate: bool = False,
+    retrieval_label: str = "Yerel BM25 metin araması",
 ) -> str:
     lines = ["**Adım Akışı / Kontrol Listesi:**"]
     lines.append(f"1. **Belge:** ✓ Hazır ({document_name or 'Belge yüklendi'})")
     if results_count > 0:
-        lines.append(f"2. **Kaynaklar:** ✓ {results_count} kaynak bulundu (Yerel BM25 metin araması)")
+        lines.append(f"2. **Kaynaklar:** ✓ {results_count} kaynak bulundu ({retrieval_label})")
     else:
         lines.append("2. **Kaynaklar:** ○ Eşleşen kaynak bulunamadı (Farklı sözcüklerle arayın)")
 
@@ -86,7 +87,7 @@ def _format_step_checklist(
     return "\n".join(lines)
 
 
-def render_answer_panel(results: list, question: str, document=None):
+def render_answer_panel(results: list, question: str, document=None, *, retrieval_label="Yerel BM25 metin araması"):
     st.subheader('Kaynaklara dayalı cevap — isteğe bağlı')
     doc_name = document.file_name if document is not None else None
     if not st.checkbox('Cevap üretimini etkinleştir', key='generation_enabled'):
@@ -96,6 +97,7 @@ def render_answer_panel(results: list, question: str, document=None):
             document_name=doc_name,
             results_count=len(results),
             generation_enabled=False,
+            retrieval_label=retrieval_label,
         ))
         return
 
@@ -324,6 +326,7 @@ def render_answer_panel(results: list, question: str, document=None):
         confirmation_done=conf_done,
         consent=consent,
         can_generate=not is_disabled,
+        retrieval_label=retrieval_label,
     ))
 
     if is_disabled:
