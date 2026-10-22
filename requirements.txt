@@ -1,5 +1,5 @@
 # Core Ingestion & PDF Processing
-pymupdf>=1.24.0
+pymupdf==1.28.2
 
 # Embeddings & Vector Search
 sentence-transformers>=3.0.0
