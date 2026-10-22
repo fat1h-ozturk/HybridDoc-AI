@@ -1,0 +1,3 @@
+# Optional real-browser tests; provider requests use synthetic fixtures only.
+-r requirements-workbench.txt
+playwright==1.64.0

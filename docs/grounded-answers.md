@@ -218,6 +218,23 @@ ayrımı, boş/yinelenen/çelişen alanlar, sütun/çizim sırası, sayfa rotasy
 sarılmış etiket, farklı satır ve formül korumaları sentetik PDF’lerle sınanır.
 Donanım performansı ve gerçek model kalitesi bu testlerle ölçülmez.
 
+Gerçek tarayıcı regresyonlarını çalıştırmak için:
+
+```bash
+python -m pip install -r requirements-browser.txt
+python -m playwright install chromium
+python -m pytest tests/test_workbench_browser.py -q
+```
+
+Bu testler demo PDF ile Groq ve Gemini için maskeli anahtar girişi, açık onaydan
+önce istek gönderilmemesi, kaynaklı cevap gösterimi, anahtar değişiminde cevap/onay
+sıfırlaması, güvenli 401 hatası ve sağlayıcı değişiminde anahtar temizliğini tarayıcıda
+sınar. Sağlayıcı yanıtları yine HTTPX ile simüle edilir; gerçek anahtar veya API kotası
+kullanılmaz. Test, Streamlit işleminin tamamlanmasını bekler; yalnızca bir kontrolün
+ekranda görünmesi sonraki adım için yeterli sayılmaz. CI, tarayıcıyı ve sistem
+bağımlılıklarını [Playwright kurulum adımıyla](https://playwright.dev/python/docs/browsers#install-system-dependencies)
+hazırlar; temel yerel testlerde Playwright veya tarayıcı yoksa bu testler atlanır.
+
 ## Resmi kaynaklar (19 Ekim 2026’da kontrol edildi)
 
 API şekilleri için [Groq API referansı](https://console.groq.com/docs/api-reference),
