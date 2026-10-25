@@ -33,6 +33,34 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 pyth
 
 ## Doğrulama ve Değerlendirme Metodolojisi
 
+### 25 Ekim 2026 yerel yeniden doğrulama
+
+Sabit E5 modeli temiz kurtarma ortamına indirilip gerçek ağırlıklarıyla yeniden
+çalıştırıldı. CPU ortamı: Python 3.13.16, `sentence-transformers==6.1.0`,
+`torch==2.14.1+cpu`, `numpy==2.5.4` ve `transformers==5.20.2`.
+Yukarıdaki çevrimdışı komutla 20 sorunun tüm E5 sonuçları ve metrikleri
+`eval_data/retrieval_baseline_dense_e5.json` ile; yeniden çalıştırılan BM25
+sonuçları da `eval_data/retrieval_baseline_bm25.json` ile birebir eşleşti.
+Eski dondurulmuş raporlar değiştirilmedi.
+
+Ayrıca Streamlit AppTest üzerinde gerçek modelle İngilizce anlam benzerliği
+sorusu demo sayfa 2'yi, Türkçe bulut gizliliği sorusu sayfa 1'i ilk sırada getirdi.
+Bu kontrol sırasında Python soket bağlantıları engellendi; bağlantı girişimi
+sayısı sıfırdı. Belge indeksinin tekrar kullanılması, kaynak hash/kesitleri,
+`answer_eligible=false`, yöntem değişiminde sonuç ve aktarım onayının
+temizlenmesi ve BM25'e dönüş denetlendi. Karşılaştırma hâlâ aynı 20
+geliştirme sorusuyla sınırlıdır.
+
+Yerel Streamlit servisi yeni modülleri yüklemesi için yeniden başlatıldı;
+HF/Transformers çevrimdışı modu ve iki CPU iş parçacığıyla çalışıyor. Ardından
+Chromium tabanlı gerçek tarayıcıda E5 seçimi ve Türkçe gizlilik sorusunun sayfa
+1'i ilk sırada getirmesi doğrulandı; ilk arama yaklaşık 9 saniye sürdü. Bu süre
+tek makinedeki demo kontrolüdür, performans garantisi değildir.
+Bağımlılıklar kurulduktan sonraki tam test paketi: **812 geçti, 0 başarısız,
+0 atlandı**. Gerçek Groq/Gemini API erişimi bu doğrulamanın kapsamı dışındadır.
+
+### Değerlendirme kuralları
+
 1. **Model ve Temsil Yapısı:** Sabit `intfloat/multilingual-e5-small` modeli (revision `614241f622f53c4eeff9890bdc4f31cfecc418b3`), safetensors formatında, uzak kod çalıştırmadan (`trust_remote_code=False`), CPU üzerinde ve 512 token sınırıyla (`max_seq_length=512`) çalışır. E5 formatı gereği sorgular `query: `, pasajlar `passage: ` önekiyle kodlanır ve normalize kosinüs benzerliği kullanılır. BM25 ile birebir aynı yerel metin dilimleri (native-span chunks) değerlendirilir; farklı bir metin parçalama (chunking) stratejisi değerlendirilmemiştir.
    - [Hugging Face multilingual-e5-small Model Kartı](https://huggingface.co/intfloat/multilingual-e5-small)
    - [Sentence Transformers Model API Referansı](https://www.sbert.net/docs/package_reference/sentence_transformer/model.html)

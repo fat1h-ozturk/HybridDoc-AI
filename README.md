@@ -58,6 +58,8 @@ yoktur. Aşağıdaki isteğe bağlı yerel formül OCR yolu ayrıca ve açıkça
 proje kök dizininden modeli bir kez açıkça hazırlayın:
 
 ```bash
+# CPU kurulumu için önce (CUDA paketlerini indirmeden):
+python -m pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -r requirements-semantic.txt
 python -m src.embeddings.local_e5 --download
 ```
