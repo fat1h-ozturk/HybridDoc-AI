@@ -1,5 +1,6 @@
 """Three explicit HTTP providers for bounded, cited answers. No automatic requests."""
 import hashlib
+from copy import deepcopy
 import json
 import os
 import re
@@ -220,7 +221,7 @@ def resolve_api_key(provider: str, api_key: str | None = None) -> str:
 def _http_json(method, url, *, payload=None, headers=None, transport=None, inventory=False):
     try:
         with httpx.Client(transport=transport, trust_env=False, follow_redirects=False,
-                          timeout=httpx.Timeout(5 if inventory else 45, connect=2)) as client:
+                          timeout=httpx.Timeout(5 if inventory else (180 if url == OLLAMA_URL + '/api/chat' else 45), connect=2)) as client:
             with client.stream(method, url, json=payload, headers=headers) as response:
                 if response.status_code == 429:
                     raise AnswerError('Sağlayıcı hız/kota sınırına ulaştı. Daha sonra açıkça yeniden deneyin.')
@@ -326,9 +327,17 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
         # Bytes conservatively bound tokens; reserve output and chat-template overhead.
         if len((SYSTEM_PROMPT + preview).encode('utf-8')) + 1500 + 256 > context_size:
             raise AnswerError('Seçili kaynaklar yerel modelin bağlam bütçesini aşıyor; soru gönderilmedi. Daha az kaynak seçin.')
-        payload = {'model': model, 'stream': False, 'format': 'json',
+        schema = deepcopy(ANSWER_SCHEMA)
+        citation = schema['properties']['citations']['items']['properties']
+        citation['source_id']['enum'] = [item['id'] for item in evidence]
+        citation['quote']['enum'] = list(dict.fromkeys(item['text'] for item in evidence))
+        payload = {'model': model, 'stream': False, 'format': schema,
                    'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': preview}],
                    'options': {'temperature': 0, 'num_predict': 1500, 'num_ctx': context_size}}
+        thinking = info.get('thinking')
+        if (thinking is None or (isinstance(thinking, dict)
+                and isinstance(thinking.get('values'), list) and False in thinking['values'])):
+            payload['think'] = False
         data = _http_json('POST', OLLAMA_URL + '/api/chat', payload=payload, transport=transport)
         try:
             if data.get('done') is not True or data.get('done_reason') != 'stop':

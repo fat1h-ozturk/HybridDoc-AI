@@ -4,11 +4,57 @@
 
 HybridDoc AI; dijital PDF'lerin yanı sıra taranmış sayfalar, ekran görüntüleri, tablolar ve şemalar içeren dokümanları işlemeyi, kaynak kanıtlarını (sayfa numarası, içerik türü, bounding box) doğrulamayı ve şeffaf referanslar sunmayı hedefleyen açık kaynaklı bir doküman zekâsı projesidir.
 
-Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, varsayılan BM25 / isteğe bağlı yerel E5 kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (BM25 ve yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve hibrit getirme sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
+Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 / yerel E5 / hibrit kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (BM25 ve yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve cross-encoder yeniden sıralama sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
 
 Sistemin mimarisini, uçtan uca veri akışını ve koordinat temelli çalışma prensiplerini adım adım incelemek için [Mimari Rehber (Architecture Walkthrough)](docs/architecture_walkthrough.md) dokümanına göz atabilirsiniz.
 
 ---
+
+## PDF asistanı — günlük kullanım
+
+Yeni ana ekran **`apps/assistant.py`**: PDF yükle, soru sor, kaynak pasajlarını
+incele ve **Pasajları onayla ve cevapla** düğmesiyle Türkçe cevap al. API anahtarı
+gerekmez; cevap bu bilgisayardaki Ollama modeliyle üretilir. İlk açılışta örnek
+PDF hazırdır. Kendi PDF'in için sol menüden **PDF yükle** seç.
+
+Bu makinede hazırlanmış ortamı başlatmak için:
+
+```bash
+bash scripts/run_assistant.sh
+```
+
+**http://127.0.0.1:8501** adresini aç. Port doluysa komuta `--server.port 8503`
+ekle. Betik yerel Ollama çalışmıyorsa başlatır; modeli kendiliğinden indirmez.
+İlk kurulumda aşağıdaki çalışma masası bağımlılıklarını ve E5 hazırlığını
+uygula. [Ollama kurulumu](https://docs.ollama.com/linux) sonrasında yerel servisi
+`ollama serve` ile başlatıp ayrı terminalde cevap modelini indir:
+
+```bash
+ollama pull qwen3:1.7b
+```
+
+Bu makinedeki proje içi Ollama kurulumu kullanılıyorsa aynı komut
+`.cache/ollama/bin/ollama pull qwen3:1.7b` olur. Model ağırlıkları ve servis
+logları `.cache/` altında kalır, Git'e alınmaz.
+
+Varsayılan arama **hibrit**: BM25 ve E5'in en çok yirmişer adayını, sıra
+birleştirmesiyle (RRF, k=60) ilk beş pasaja indirir. Yöntemler tek tek de
+seçilebilir. Eksik E5 kurulumunda hata ve hazırlık komutu gösterilir; BM25'e
+kendiliğinden geçilmez. İlk cevap için en yüksek sıradaki uygun pasaj seçilir;
+daha fazla kaynak seçebilirsin. Seçilen tam metinler ve PDF kesitleri cevap
+düğmesinin üstünde görünür. Soru, belge, model, arama yöntemi veya seçili
+kaynak değişince eski cevap temizlenir.
+
+Yerel cevaplar JSON şemasıyla alınır; kaynak kimliği ve özgün alıntı denetlenir.
+Cevap ve alıntılar Markdown olarak indirilebilir. Formüller ve belirsiz alan
+ilişkileri için önceki korumalar sürer; taranmış PDF'ler için genel OCR yoktur.
+Küçük yerel modelin cevabını kaynakla karşılaştır. Bu ekran buluta otomatik
+istek veya sağlayıcı geçişi yapmaz. Groq/Gemini ayarları ve ayrıntılı formül
+incelemesi aşağıdaki gelişmiş çalışma masasında korunur:
+
+```bash
+python -m streamlit run apps/workbench.py --server.address 127.0.0.1 --server.port 8502 --browser.gatherUsageStats false --client.toolbarMode minimal
+```
 
 ## Yerel PDF çalışma masası — hemen çalıştırın
 

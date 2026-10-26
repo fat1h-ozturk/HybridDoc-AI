@@ -60,18 +60,27 @@ class BrowserWorkbench:
 
     def select(self, label, option):
         control = self.page.get_by_role('combobox', name=label, exact=True)
+        control.evaluate("""async el => {
+            el.scrollIntoView({block: 'center', behavior: 'instant'});
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
         # Wait for filtered options before selecting: Enter can otherwise commit
         # the previous highlighted option while the query is still updating.
         control.fill(option)
         control.press('ArrowDown')
         target = self.page.get_by_role('option', name=option, exact=True)
         playwright.expect(target).to_be_visible()
-        target.click()
+        self.change(target.click)
         self.page.keyboard.press('Escape')
         playwright.expect(control).to_have_value(option)
 
     def open_options(self, label):
         control = self.page.get_by_role('combobox', name=label, exact=True)
+        # Drain queued ancestor scroll events before they can dismiss the popup.
+        control.evaluate("""async el => {
+            el.scrollIntoView({block: 'center', behavior: 'instant'});
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        }""")
         control.fill('')
         # Use the focused input so viewport scrolling cannot dismiss a menu
         # between reading aria-expanded and clicking its toggle button.

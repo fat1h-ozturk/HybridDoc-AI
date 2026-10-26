@@ -1,6 +1,6 @@
 # Çevrimdışı Sayfa Getirme Değerlendirmesi (BM25 ve İsteğe Bağlı Yerel E5)
 
-Bu doküman, HybridDoc AI platformunun tek bir geliştirme dokümanı üzerindeki 20 soruluk çevrimdışı sayfa getirme (retrieval) temel hattını (varsayılan BM25 ve isteğe bağlı yerel dense E5) ve değerlendirme metodolojisini belgeler. Uygulamada isteğe bağlı Groq/Gemini/Ollama cevap üretimi bulunmakla birlikte, bu değerlendirme aracı herhangi bir cevap üretimi gerçekleştirmez. Çalışma masası BM25 varsayılanına ek olarak önceden hazırlanmış yerel E5'i de seçtirebilir; [arayüz hazırlık adımları](../README.md#yerel-pdf-çalışma-masası--hemen-çalıştırın) aynı sabit modeli kullanır. Chroma ve hibrit getirme içermez. Aşağıdaki dondurulmuş CLI ölçümleri UI veya cevap kalitesi değerlendirmesi değildir.
+Bu doküman, HybridDoc AI platformunun tek bir geliştirme dokümanı üzerindeki 20 soruluk çevrimdışı sayfa getirme (retrieval) temel hattını (varsayılan BM25 ve isteğe bağlı yerel dense E5) ve değerlendirme metodolojisini belgeler. Uygulamada isteğe bağlı Groq/Gemini/Ollama cevap üretimi bulunmakla birlikte, bu değerlendirme aracı herhangi bir cevap üretimi gerçekleştirmez. Çalışma masası BM25 varsayılanına ek olarak önceden hazırlanmış yerel E5'i de seçtirebilir; [arayüz hazırlık adımları](../README.md#yerel-pdf-çalışma-masası--hemen-çalıştırın) aynı sabit modeli kullanır. Bu CLI Chroma veya hibrit sıralama çalıştırmaz; yeni PDF asistanı ayrıca BM25 + E5 RRF hibrit araması sunar. Aşağıdaki dondurulmuş CLI ölçümleri UI veya cevap kalitesi değerlendirmesi değildir.
 
 ## Çalıştırma Komutları
 
@@ -89,3 +89,20 @@ Kayıtlı raporlardan (`eval_data/retrieval_baseline_bm25.json` ve `eval_data/re
 - **En Yakın Komşu Doğası:** Vektör arama aranabilir pasajlar bulunduğu sürece her zaman en yakın komşuları döndürür; kosinüs skoru kalibre edilmiş bir olasılık, yokluk denetimi (absence check) veya cevabın yeterliliği kanıtı değildir.
 - **Pasaj ve Kanıt Ayrımı:** Kaba sayfa eşleşmesi (`matching a gold page`), o pasajın sorunun asıl alıntı kanıtını veya cevabını içerdiğini doğrulamaz.
 - **İddia Yoktur:** Cevap kalitesi, halüsinasyon/çekinme (abstention) denetimi, OCR veya tam anlamsal çeviri iddiası yoktur.
+
+
+## 26 Ekim 2026 hibrit asistan kontrolü
+
+Yeni `apps/assistant.py` ekranı BM25 ve E5'in en çok 20'şer adayını RRF
+(`k=60`) ile birleştirip ilk beş parçayı getirir. Aynı dondurulmuş 20 geliştirme
+sorusu, aynı kaynak hash ve altın alıntı kontrolleriyle yeniden çalıştırıldı:
+
+| Yöntem | Hit@1 | Hit@3 | Hit@5 | MRR@5 |
+| --- | --- | --- | --- | --- |
+| BM25 | 0.65 | 0.85 | 0.95 | 0.761667 |
+| E5 | 0.60 | 0.95 | 0.95 | 0.758333 |
+| Hibrit RRF | 0.70 | 0.95 | 1.00 | 0.820833 |
+
+Bu sonuç yalnızca aynı geliştirme setini kapsar; yeni sorulara genellenmiş
+kalite iddiası değildir. Parametreler sonuç görüldükten sonra değiştirilmedi.
+Mevcut BM25 ve E5 dondurulmuş raporları korunur; hibrit sonucu ayrıca kaydedildi.

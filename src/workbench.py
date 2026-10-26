@@ -30,7 +30,7 @@ class WorkbenchDocument:
     _explicit_fields: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     def search(self, question: str, *, engine: str = "bm25") -> list:
-        if engine not in ("bm25", "dense"):
+        if engine not in ("bm25", "dense", "hybrid"):
             raise ValueError("Desteklenmeyen arama yöntemi.")
         if not tokenize(question):
             raise ValueError("Soruya en az bir sözcük yazın.")
@@ -46,12 +46,17 @@ class WorkbenchDocument:
 
                 if self._dense_searcher is None:
                     self._dense_searcher = DenseSearcher(self.search_chunks, LocalE5Encoder())
-                results = self._dense_searcher.search(question, top_k=5)
+                results = self._dense_searcher.search(question, top_k=20 if engine == "hybrid" else 5)
             except (ImportError, RuntimeError, OSError, ValueError) as exc:
                 raise RuntimeError(
                     "Yerel E5 araması çalıştırılamadı. İsteğe bağlı bağımlılıkları ve sabit model "
                     "önbelleğini hazırlayın; sorun sürerse BM25 seçin. Otomatik model indirilmedi."
                 ) from exc
+            if engine == "hybrid":
+                from src.retrieval.hybrid_search import fuse_results
+                if self._searcher is None:
+                    self._searcher = BM25Searcher(self.search_chunks)
+                results = fuse_results(self._searcher.search(question, top_k=20), results)
         # Expand source evidence; explicit colon relations require native geometry.
         with pymupdf.open(stream=self.pdf_bytes, filetype="pdf") as pdf:
             if self._explicit_fields is None:
