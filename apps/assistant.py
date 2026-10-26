@@ -1,4 +1,4 @@
-"""Local PDF assistant. Run: python -m streamlit run apps/assistant.py"""
+"""PDF assistant with explicit local or cloud generation. Run: python -m streamlit run apps/assistant.py"""
 import hashlib
 from pathlib import Path
 import sys
@@ -27,16 +27,32 @@ def clear_answer():
         st.session_state.pop(key, None)
 
 
-def clear_search():
+def invalidate_answer():
     clear_answer()
+    st.session_state['assistant_consent'] = False
+
+
+def clear_credentials():
+    invalidate_answer()
+    st.session_state['assistant_api_key'] = ''
+    st.session_state['assistant_use_env'] = False
+
+
+def change_provider():
+    clear_credentials()
+    st.session_state.pop('assistant_model', None)
+
+
+def clear_search():
+    invalidate_answer()
     for key in ('assistant_results', 'assistant_selected', 'assistant_search_question', 'assistant_elapsed'):
         st.session_state.pop(key, None)
 
 
 with st.sidebar:
     st.markdown('## HybridDoc')
-    st.caption('Bilgisayarınızda çalışan PDF asistanı')
-    source = st.radio('Belge', ['Örnek PDF', 'PDF yükle'], key='assistant_source')
+    st.caption('Yerel arama · seçtiğiniz modelle cevap')
+    source = st.radio('Belge', ['Örnek PDF', 'PDF yükle'], key='assistant_source', on_change=clear_search)
     if source == 'PDF yükle':
         upload = st.file_uploader('PDF dosyası', type=['pdf'], max_upload_size=20,
                                   key=f"assistant_upload_{st.session_state.get('assistant_epoch', 0)}")
@@ -45,24 +61,58 @@ with st.sidebar:
         name, data = 'workbench_demo.pdf', (ROOT/'sample_docs/workbench_demo.pdf').read_bytes()
     st.divider()
     st.markdown('### Cevap modeli')
+    provider = st.selectbox('Cevap sağlayıcısı', ['Ollama', 'Gemini API', 'OpenAI API'],
+                            key='assistant_provider', on_change=change_provider)
+    cloud = provider != 'Ollama'
+    api_key, key_ready = '', True
     try:
-        models = answers.ollama_models()
-        models.sort(key=lambda name: name != 'qwen3:1.7b')
+        models = (answers.ollama_models() if not cloud else
+                  answers.gemini_models() if provider == 'Gemini API' else answers.openai_models())
+        if not cloud:
+            models.sort(key=lambda name: name != 'qwen3:1.7b')
         inventory_error = None
     except answers.AnswerError as exc:
         models, inventory_error = [], str(exc)
-    model = st.selectbox('Yerel model', models, index=0 if models else None,
-                         placeholder='Henüz model hazır değil', key='assistant_model', on_change=clear_answer)
+    model = st.selectbox('Bulut modeli' if cloud else 'Yerel model', models, index=0 if models else None,
+                         placeholder='Henüz model hazır değil', key='assistant_model', on_change=invalidate_answer)
     if model != st.session_state.get('assistant_resolved_model'):
-        clear_answer()
+        invalidate_answer()
         st.session_state['assistant_resolved_model'] = model
-    if models:
-        st.success('Yerel model hazır · API anahtarı gerekmez')
+    if cloud:
+        destination = 'Google Gemini' if provider == 'Gemini API' else 'OpenAI'
+        st.caption(f'{destination}: soru ve seçtiğiniz tam pasajlar yalnızca gönderim onayı ve cevapla düğmesiyle '
+                   'bu sağlayıcıya gönderilir. API kullanımı ücret/kotaya tabidir; sohbet aboneliğinden ayrıdır.')
+        st.text_input('API anahtarı · yalnızca bu oturum', type='password',
+                      key='assistant_api_key', on_change=invalidate_answer)
+        st.checkbox('Sunucunun ortam API anahtarını kullan', value=False,
+                    key='assistant_use_env', on_change=invalidate_answer)
+        st.button('API anahtarını temizle', key='assistant_clear_key', on_click=clear_credentials)
+        st.caption('Anahtar oturum belleğinde tutulur; indirmelere eklenmez. Ortam anahtarı ayrıca etkinleştirilmelidir.')
+        key_url = ('https://aistudio.google.com/apikey' if provider == 'Gemini API'
+                   else 'https://platform.openai.com/api-keys')
+        st.markdown(f'[Resmi API anahtarı sayfası]({key_url})')
+        api_key = st.session_state.get('assistant_api_key', '')
+        if not api_key and st.session_state.get('assistant_use_env', False):
+            api_key = None
+        try:
+            resolved_key = answers.resolve_api_key(provider, api_key)
+            key_fingerprint = hashlib.sha256(resolved_key.encode()).hexdigest()
+        except answers.AnswerError as exc:
+            key_ready, key_fingerprint = False, None
+            st.info(str(exc))
+        if key_fingerprint != st.session_state.get('assistant_key_fingerprint'):
+            invalidate_answer()
+            st.session_state['assistant_key_fingerprint'] = key_fingerprint
+        if inventory_error:
+            st.warning(inventory_error)
     else:
-        st.warning('Yerel cevap modeli hazır değil')
-        st.caption(inventory_error or 'Ollama içinde yerel bir model bulunamadı.')
-        st.code('ollama serve\n# Ayrı terminalde:\nollama pull qwen3:1.7b', language='bash')
-    st.button('Model durumunu yenile', key='assistant_refresh')
+        if models:
+            st.success('Yerel model hazır · API anahtarı gerekmez')
+        else:
+            st.warning('Yerel cevap modeli hazır değil')
+            st.caption(inventory_error or 'Ollama içinde yerel bir model bulunamadı.')
+            st.code('ollama serve\n# Ayrı terminalde:\nollama pull qwen3:1.7b', language='bash')
+        st.button('Model durumunu yenile', key='assistant_refresh')
     with st.expander('Arama ayarları'):
         engine = st.selectbox('Arama yöntemi', ['hybrid', 'bm25', 'dense'],
             format_func=lambda x: {'hybrid': 'Hibrit · sözcük + anlam', 'bm25': 'BM25 · sözcük', 'dense': 'E5 · anlam'}[x],
@@ -73,7 +123,8 @@ with st.sidebar:
         st.session_state.clear()
         st.session_state['assistant_epoch'] = epoch
         st.rerun()
-    st.caption('PDF ve sorular bu bilgisayarda kalır. Bulut sağlayıcısına geçiş yapılmaz.')
+    st.caption('PDF araması bu bilgisayarda yapılır. ' +
+               ('Bulut cevabı için her gönderimi ayrıca onaylayın.' if cloud else 'Ollama ile soru ve pasajlar yerelde kalır.'))
 
 st.title('Belgenize sorun.')
 st.markdown('PDF’in içinden bulun. Kaynağını görün. Türkçe cevap alın.')
@@ -131,7 +182,7 @@ if results is not None:
                    'Cevap için kullanılacak pasajları seçip aşağıda inceleyin.')
         selected = st.multiselect('Kullanılacak pasajlar', choices, default=choices[:1],
             format_func=lambda sid: f"Sayfa {by_id[sid]['page']} · {by_id[sid]['text'][:70]}",
-            key='assistant_selected', on_change=clear_answer)
+            key='assistant_selected', on_change=invalidate_answer)
         crops_ready = True
         for n, item in enumerate(evidence, 1):
             if item['id'] not in selected:
@@ -154,13 +205,29 @@ if results is not None:
             st.warning('Bazı pasajlar boyut veya formül kısıtları nedeniyle cevap seçimine alınmadı. Tam sayfa metni aşağıda açık.')
         st.caption('Düğmeye basarak gösterilen tam pasajların cevapta kullanılmasını onaylarsınız. '
                    'Bu onay, belirsiz etiket–değer ilişkilerini doğrulamaz; formüller çözülmez.')
+        consent = False
+        if cloud:
+            with st.expander('Gönderilecek soru ve kaynak verisi'):
+                try:
+                    st.code(answers.request_preview(question, reviewed_evidence(results, question, selected)), language='json')
+                except answers.AnswerError as exc:
+                    st.info(str(exc))
+            consent = st.checkbox(
+                f'Bu soru ve seçili tam pasajların {destination} / {model} modeline gönderilmesini onaylıyorum.',
+                key='assistant_consent', on_change=clear_answer)
+            st.caption('Bu onay yalnızca mevcut soru, belge, kaynak seçimi ve model içindir. '
+                       'Gönderim aşağıdaki cevapla düğmesine basıldığında yapılır.')
         if st.button('Pasajları onayla ve cevapla', type='primary', key='assistant_generate',
-                     disabled=not (model and selected and crops_ready), use_container_width=True):
+                     disabled=not (model and selected and crops_ready and (not cloud or (consent and key_ready))), use_container_width=True):
             clear_answer()
             try:
                 selected_evidence = reviewed_evidence(results, question, selected)
-                with st.spinner('Yerel model cevap hazırlıyor…'):
-                    answer = answers.generate_answer('Ollama', model, question, selected_evidence)
+                with st.spinner(f'{destination} cevap hazırlıyor…' if cloud else 'Yerel model cevap hazırlıyor…'):
+                    if cloud:
+                        answer = answers.generate_answer(provider, model, question, selected_evidence,
+                                                         consent=consent, api_key=api_key)
+                    else:
+                        answer = answers.generate_answer('Ollama', model, question, selected_evidence)
                 st.session_state['assistant_answer'] = answer
                 st.session_state['assistant_evidence'] = selected_evidence
                 st.session_state['assistant_export'] = answer_export(answer, selected_evidence, question, doc.file_name)

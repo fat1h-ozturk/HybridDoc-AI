@@ -4,7 +4,7 @@
 
 HybridDoc AI; dijital PDF'lerin yanı sıra taranmış sayfalar, ekran görüntüleri, tablolar ve şemalar içeren dokümanları işlemeyi, kaynak kanıtlarını (sayfa numarası, içerik türü, bounding box) doğrulamayı ve şeffaf referanslar sunmayı hedefleyen açık kaynaklı bir doküman zekâsı projesidir.
 
-Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 / yerel E5 / hibrit kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (BM25 ve yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve cross-encoder yeniden sıralama sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
+Şu anda dijital PDF'lerden native metin çıkarma, sözcük sınırı parçalama, BM25 / yerel E5 / hibrit kaynak araması ve yerel PDF çalışma masası kullanılabilir. İsteğe bağlı, kaynak alıntılarını denetleyen OpenAI GPT/Groq/Gemini/Ollama cevap üretimi ilk entegrasyon olarak kullanılabilir. 20 soruluk [çevrimdışı sayfa getirme değerlendirmesi](docs/retrieval-evaluation.md) (BM25 ve yerel anlamsal CLI karşılaştırması) kullanıma hazırdır; Chroma ve cross-encoder yeniden sıralama sonraki geliştirme adımları olarak planlanmıştır. İsteğe bağlı yerel formül çıkarma aşağıda açıklanmıştır; genel sayfa OCR ve multimodal cevaplama henüz uygulanmamıştır.
 
 Sistemin mimarisini, uçtan uca veri akışını ve koordinat temelli çalışma prensiplerini adım adım incelemek için [Mimari Rehber (Architecture Walkthrough)](docs/architecture_walkthrough.md) dokümanına göz atabilirsiniz.
 
@@ -13,8 +13,9 @@ Sistemin mimarisini, uçtan uca veri akışını ve koordinat temelli çalışma
 ## PDF asistanı — günlük kullanım
 
 Yeni ana ekran **`apps/assistant.py`**: PDF yükle, soru sor, kaynak pasajlarını
-incele ve **Pasajları onayla ve cevapla** düğmesiyle Türkçe cevap al. API anahtarı
-gerekmez; cevap bu bilgisayardaki Ollama modeliyle üretilir. İlk açılışta örnek
+incele ve **Pasajları onayla ve cevapla** düğmesiyle Türkçe cevap al. Varsayılan
+Ollama bu bilgisayarda çalışır; API anahtarı gerektirmez. Sol menüdeki
+**Cevap sağlayıcısı** seçicisinden **Gemini API** veya **OpenAI API** de seçilebilir. İlk açılışta örnek
 PDF hazırdır. Kendi PDF'in için sol menüden **PDF yükle** seç.
 
 Bu makinede hazırlanmış ortamı başlatmak için:
@@ -49,12 +50,35 @@ Yerel cevaplar JSON şemasıyla alınır; kaynak kimliği ve özgün alıntı de
 Cevap ve alıntılar Markdown olarak indirilebilir. Formüller ve belirsiz alan
 ilişkileri için önceki korumalar sürer; taranmış PDF'ler için genel OCR yoktur.
 Küçük yerel modelin cevabını kaynakla karşılaştır. Bu ekran buluta otomatik
-istek veya sağlayıcı geçişi yapmaz. Groq/Gemini ayarları ve ayrıntılı formül
+istek veya sağlayıcı geçişi yapmaz. Bulut kullanımı aşağıda açıklanır; Groq ayarları ve ayrıntılı formül
 incelemesi aşağıdaki gelişmiş çalışma masasında korunur:
 
 ```bash
 python -m streamlit run apps/workbench.py --server.address 127.0.0.1 --server.port 8502 --browser.gatherUsageStats false --client.toolbarMode minimal
 ```
+
+### Gemini ve GPT ile cevaplama
+
+1. Sol menüde **Cevap sağlayıcısı → Gemini API** veya **OpenAI API** seç.
+2. Sağlayıcının resmi sayfasından aldığın API anahtarını **API anahtarı · yalnızca bu oturum** alanına gir.
+3. Modeli seç. GPT seçenekleri `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6-astra`;
+   Gemini seçenekleri `gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-4-argon`.
+4. Sorunu ara, kullanılacak tam pasajları ve **Gönderilecek soru ve kaynak verisi** önizlemesini incele.
+5. Seçili sağlayıcı/model için gönderim onayını işaretleyip **Pasajları onayla ve cevapla** düğmesine bas.
+
+Arama bilgisayarda kalır. Yalnızca soru ve seçili pasaj verisi sağlayıcıya gider;
+PDF dosyası/görseller yüklenmez. Anahtar oturum belleğindedir, indirmeye veya
+Git'e yazılmaz; sağlayıcı değişiminde silinir. Soru, belge, kaynak, model veya
+anahtar değişiminde cevap ve gönderim onayı temizlenir. API ücret/kotası ve
+sağlayıcı hesabının model erişimi gerekir; sohbet aboneliği API kotasını
+etkinleştirmez. Ekranın model listesi bağlantı/yetki testi yapmaz.
+
+İstenirse `OPENAI_API_KEY` / `GEMINI_API_KEY` ortam değerleri ayrıca işaretlenen
+**Sunucunun ortam API anahtarını kullan** seçeneğiyle etkinleşir; varsayılan
+kapalıdır. `.env` kendiliğinden yüklenmez. Özel kataloglar için
+`HYBRIDDOC_OPENAI_MODELS` / `HYBRIDDOC_GEMINI_MODELS` virgülle ayrılmış model
+kimliklerini kabul eder; boş katalogda başka modele geçilmez.
+[Kurulum ve API sınırları](docs/grounded-answers.md) ayrıntıları içerir.
 
 ## Yerel PDF çalışma masası — hemen çalıştırın
 
@@ -138,7 +162,7 @@ OCR JSON'unu aynı PDF ile yeniden incelemek için
 [kaydedilmiş çıkarım raporu komutunu](#2-kaydedilmiş-çıkarım-jsonu-ile-inceleme-saved-candidates--warnings) kullanın.
 
 **Yerellik ve saklama:** yukarıdaki başlatma komutu yalnızca `127.0.0.1`'e bağlanır; bunu ağ adresine
-çevirmeyin. Varsayılan kaynak incelemesinde PDF/soru harici servislere gönderilmez. İsteğe bağlı Groq/Gemini cevabında yalnızca açık onay ve düğmeyle soru/seçili kaynaklar seçili sağlayıcıya gider; [cevap üretimi kılavuzunu](docs/grounded-answers.md) okuyun. Telemetri yukarıdaki komutta
+çevirmeyin. Varsayılan kaynak incelemesinde PDF/soru harici servislere gönderilmez. İsteğe bağlı OpenAI/Groq/Gemini cevabında yalnızca açık onay ve düğmeyle soru/seçili kaynaklar seçili sağlayıcıya gider; [cevap üretimi kılavuzunu](docs/grounded-answers.md) okuyun. Telemetri yukarıdaki komutta
 kapalıdır. En çok **20 MiB / 200 sayfa**, şifresiz PDF kabul edilir. Kaynak dosya
 asla değiştirilmez. Yüklemeler paylaşılan cache'e yazılmaz; her tarayıcı oturumu
 kendi belleğini kullanır. Ayrıştırma ve rapor sırasında rastgele, özel geçici
@@ -159,10 +183,10 @@ python -m pytest -q
 
 ## İsteğe bağlı cevap üretimi
 
-**Groq API, Gemini API ve isteğe bağlı yerel Ollama**, model seçimiyle kullanılabilir.
-Groq/Gemini için model kurulum panelindeki **API anahtarı (yalnızca bu oturum)**
+**OpenAI API (GPT), Groq API, Gemini API ve isteğe bağlı yerel Ollama**, model seçimiyle kullanılabilir.
+OpenAI/Groq/Gemini için model kurulum panelindeki **API anahtarı (yalnızca bu oturum)**
 maskeli alanına anahtarınızı girin; terminal ayarı veya yerel model indirme gerekmez.
-[Groq](https://console.groq.com/keys) / [Google AI Studio](https://aistudio.google.com/apikey)
+[OpenAI](https://platform.openai.com/api-keys) / [Groq](https://console.groq.com/keys) / [Google AI Studio](https://aistudio.google.com/apikey)
 resmi anahtar sayfaları panelde de bulunur. Anahtar oturum belleğinde kalır;
 **Anahtarı temizle** alanı ve ortam yedeği kullanımını kapatır. Girilen anahtar
 ortam yedeğinden önceliklidir; sağlayıcı değişince silinir. Yerleşik model
@@ -170,7 +194,7 @@ seçenekleri vardır; `HYBRIDDOC_GEMINI_MODELS` gerekli değildir. Varsayılan k
 güdümlü adım kontrol listesiyle (**belge → kaynaklar → model kurulumu → kaynak onayı → bulut onayı → Cevap üret**)
 yer alır. Model kontrolleri uzun kaynak kartlarının arkasında gizlenmez; istek JSON'u varsayılan olarak daraltılmış
 alanda tutulur. Düğme devre dışı olduğunda somut gerekçe ve sonraki adım açıkça gösterilir.
-Yalnızca **Cevap üret** düğmesi istek gönderir. Groq/Google için belgeye ve sağlayıcıya özel açık onay gerekir. Yapılandırma hazır
+Yalnızca **Cevap üret** düğmesi istek gönderir. OpenAI/Groq/Google için belgeye ve sağlayıcıya özel açık onay gerekir. Yapılandırma hazır
 görünmesi bağlantı, API yetkisi veya cevap doğruluğu kanıtı değildir.
 [Türkçe kurulum, kaynak önizlemesi, sınırlar ve çevrimdışı simülasyon](docs/grounded-answers.md).
 

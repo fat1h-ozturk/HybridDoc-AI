@@ -1,6 +1,7 @@
 """Optional real-browser regressions: install playwright and Chrome to run."""
 from pathlib import Path
 import json
+import re
 import os
 import shutil
 import socket
@@ -44,12 +45,12 @@ def _script_finished(frame):
 class BrowserWorkbench:
     """Wait for the server round trip before using newly rendered controls."""
 
-    def __init__(self, page, url):
+    def __init__(self, page, url, ready_text='Demo PDF'):
         self.page = page
         sockets = []
         page.on('websocket', lambda connection: sockets.append(connection))
         page.goto(url)
-        playwright.expect(page.get_by_text('Demo PDF', exact=True)).to_be_visible()
+        playwright.expect(page.get_by_text(ready_text, exact=True)).to_be_visible()
         self.socket = next(socket for socket in sockets if '/_stcore/stream' in socket.url)
 
     def change(self, action):
@@ -97,7 +98,7 @@ class BrowserWorkbench:
 
 
 @pytest.fixture
-def answer_browser(tmp_path):
+def answer_browser(tmp_path, request):
     chrome = _chromium_executable()
     with socket.socket() as listener:
         listener.bind(('127.0.0.1', 0))
@@ -105,8 +106,11 @@ def answer_browser(tmp_path):
     url = f'http://127.0.0.1:{port}'
     requests = tmp_path / 'requests.jsonl'
     environment = {k: v for k, v in os.environ.items()
-                   if k not in ('GROQ_API_KEY', 'GEMINI_API_KEY', 'HYBRIDDOC_GEMINI_MODELS')}
+                   if k not in ('GROQ_API_KEY', 'GEMINI_API_KEY', 'OPENAI_API_KEY',
+                                'HYBRIDDOC_GEMINI_MODELS', 'HYBRIDDOC_OPENAI_MODELS')}
     environment['HYBRIDDOC_BROWSER_REQUEST_LOG'] = str(requests)
+    app = getattr(request, 'param', 'workbench')
+    environment['HYBRIDDOC_BROWSER_APP'] = app
     with (tmp_path / 'server.log').open('w') as output:
         server = subprocess.Popen([
             sys.executable, '-m', 'streamlit', 'run', 'tests/browser_answer_fixture.py',
@@ -130,7 +134,7 @@ def answer_browser(tmp_path):
                 try:
                     page = browser.new_page(viewport={'width': 1440, 'height': 1100})
                     page.set_default_timeout(10000)
-                    yield BrowserWorkbench(page, url), requests
+                    yield BrowserWorkbench(page, url, 'Örnek PDF' if app == 'assistant' else 'Demo PDF'), requests
                 finally:
                     (tmp_path / 'browser-text.txt').write_text(page.locator('body').inner_text())
                     browser.close()
@@ -261,3 +265,52 @@ def test_clear_demo_then_upload_uses_uploaded_document(tmp_path):
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait(timeout=10)
+
+
+@pytest.mark.parametrize('answer_browser', ['assistant'], indirect=True)
+@pytest.mark.parametrize('provider,host', [('Gemini API', 'generativelanguage.googleapis.com'),
+                                         ('OpenAI API', 'api.openai.com')])
+def test_assistant_cloud_consent_success_and_key_reset_in_browser(answer_browser, provider, host):
+    app, ledger = answer_browser
+    page = app.page
+    def sent():
+        return [json.loads(line) for line in ledger.read_text().splitlines()] if ledger.exists() else []
+    app.select('Cevap sağlayıcısı', provider)
+    key = page.get_by_role('textbox', name='API anahtarı · yalnızca bu oturum', exact=True)
+    playwright.expect(key).to_have_attribute('type', 'password')
+    question = page.get_by_role('textbox', name='Belgeye ne sormak istersiniz?', exact=True)
+    question.fill('source passages')
+    app.change(lambda: question.press('Enter'))
+    app.click('Kaynakları bul')
+    generate = page.get_by_role('button', name='Pasajları onayla ve cevapla', exact=True)
+    playwright.expect(generate).to_be_disabled()
+    key.fill('fake-success-browser')
+    app.change(lambda: key.press('Enter'))
+    playwright.expect(generate).to_be_disabled()
+    consent = page.get_by_role('checkbox', name=re.compile('^Bu soru ve seçili tam pasajların'))
+    assert sent() == []
+    app.click(consent.get_attribute('aria-label'))
+    playwright.expect(generate).to_be_enabled()
+    assert sent() == []
+    app.click('Pasajları onayla ve cevapla')
+    answer = page.get_by_text('SİMÜLASYON: Kaynak pasajları belgeden tam alıntılardır.', exact=True)
+    playwright.expect(answer).to_be_visible()
+    assert len(sent()) == 1 and sent()[0]['host'] == host
+    assert sent()[0]['question'] == 'source passages' and sent()[0]['sources'] == 1
+    playwright.expect(page.get_by_role('button', name='Cevabı ve kaynakları indir', exact=True)).to_be_visible()
+    key.fill('fake-denied-browser')
+    app.change(lambda: key.press('Enter'))
+    playwright.expect(answer).to_have_count(0)
+    playwright.expect(consent).not_to_be_checked()
+    playwright.expect(generate).to_be_disabled()
+    app.click(consent.get_attribute('aria-label'))
+    app.click('Pasajları onayla ve cevapla')
+    playwright.expect(page.get_by_text('API erişimi reddedildi.', exact=False)).to_be_visible()
+    assert [r['status'] for r in sent()] == [200, 401]
+    playwright.expect(page.get_by_text('raw provider error', exact=False)).to_have_count(0)
+    app.select('Cevap sağlayıcısı', 'Gemini API' if provider == 'OpenAI API' else 'OpenAI API')
+    playwright.expect(key).to_have_value('')
+    playwright.expect(consent).not_to_be_checked()
+    playwright.expect(generate).to_be_disabled()
+    page.screenshot(path=str(ledger.parent/'assistant-cloud.png'), full_page=True)
+    assert len(sent()) == 2

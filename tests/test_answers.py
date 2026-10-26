@@ -80,7 +80,7 @@ def test_citation_validation_does_not_claim_semantic_truth():
 
 def test_gemini_presets_and_explicit_catalog_validation(monkeypatch):
     monkeypatch.delenv('HYBRIDDOC_GEMINI_MODELS', raising=False)
-    assert answers.gemini_models() == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+    assert answers.gemini_models() == ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon']
     monkeypatch.setenv('HYBRIDDOC_GEMINI_MODELS', 'gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.8-flash')
     assert answers.gemini_models() == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
     monkeypatch.setenv('HYBRIDDOC_GEMINI_MODELS', 'bad/path?key=secret')

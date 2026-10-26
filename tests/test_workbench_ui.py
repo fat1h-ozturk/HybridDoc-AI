@@ -359,7 +359,7 @@ def test_gemini_missing_configuration_does_not_call_network(monkeypatch):
     app.selectbox(key='answer_provider').select('Gemini API').run()
     assert app.button(key='generate_answer').disabled
     assert any('API anahtarı eksik' in item.value for item in app.info)
-    assert app.selectbox(key='gemini_model').options == ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+    assert app.selectbox(key='gemini_model').options == ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon']
 
 
 def test_direct_document_replacement_resets_consent_and_answer(monkeypatch):

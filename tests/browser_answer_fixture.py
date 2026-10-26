@@ -18,10 +18,14 @@ original_client = httpx._hybriddoc_browser_client
 
 
 def handle(request):
-    assert request.url.host in ('api.groq.com', 'generativelanguage.googleapis.com')
+    if request.url.host == '127.0.0.1' and request.url.path == '/api/tags':
+        return httpx.Response(200, json={'models': [{'name': 'local-browser-test'}]})
+    assert request.url.host in ('api.groq.com', 'generativelanguage.googleapis.com', 'api.openai.com')
     payload = json.loads(request.content)
     groq = request.url.host == 'api.groq.com'
+    openai = request.url.host == 'api.openai.com'
     preview = (payload['messages'][1]['content'] if groq
+               else payload['input'][1]['content'] if openai
                else payload['contents'][0]['parts'][0]['text'])
     sent = json.loads(preview)
     key = request.headers.get('authorization', request.headers.get('x-goog-api-key', ''))
@@ -40,10 +44,20 @@ def handle(request):
     if groq:
         return httpx.Response(200, json={'choices': [{'finish_reason': 'stop', 'message': {
             'role': 'assistant', 'content': answer}}]})
+    if openai:
+        return httpx.Response(200, json={'status': 'completed', 'output': [{
+            'type': 'message', 'role': 'assistant', 'status': 'completed',
+            'content': [{'type': 'output_text', 'text': answer, 'annotations': []}]}]})
     return httpx.Response(200, json={'candidates': [{'finishReason': 'STOP', 'content': {
         'parts': [{'text': answer}]}}]})
 
 
 answers.httpx.Client = lambda **kw: original_client(
     **{**kw, 'transport': httpx.MockTransport(handle)})
-runpy.run_path(str(ROOT / 'apps/workbench.py'), run_name='__main__')
+app = os.environ.get('HYBRIDDOC_BROWSER_APP', 'workbench')
+assert app in ('workbench', 'assistant')
+if app == 'assistant':
+    import streamlit as st
+    # Provider browser checks need no optional E5 model or model downloads in CI.
+    st.session_state.setdefault('assistant_engine', 'bm25')
+runpy.run_path(str(ROOT / 'apps' / (app + '.py')), run_name='__main__')

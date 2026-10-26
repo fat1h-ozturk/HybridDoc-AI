@@ -3,7 +3,7 @@ import streamlit as st
 
 from src.answers import (AnswerError, SYSTEM_PROMPT, build_evidence, evidence_issue,
                          confirm_source_passage, confirm_source_relation, evidence_fingerprint, math_evidence_issue,
-                         GROQ_MODELS, gemini_models, generate_answer, ollama_models, relation_choices, request_preview, resolve_api_key)
+                         GROQ_MODELS, gemini_models, openai_models, generate_answer, ollama_models, relation_choices, request_preview, resolve_api_key)
 
 
 def _reset_model_setup():
@@ -16,7 +16,7 @@ def _reset_model_setup():
 
 def _change_provider():
     _reset_model_setup()
-    for key in ('gemini_model', 'groq_model', 'ollama_model'):
+    for key in ('gemini_model', 'groq_model', 'openai_model', 'ollama_model'):
         st.session_state.pop(key, None)
     st.session_state['provider_api_key'] = ''
     st.session_state['use_env_key'] = True
@@ -71,8 +71,8 @@ def _format_step_checklist(
             lines.append(f"{step_num}. **Kaynak onayı:** ○ Onay bekleniyor (Aşağıdaki kaynak onayı formunu doldurun)")
         step_num += 1
 
-    if generation_enabled and provider in ("Gemini API", "Groq API"):
-        destination = "Google" if provider == "Gemini API" else "Groq"
+    if generation_enabled and provider in ("Gemini API", "Groq API", "OpenAI API"):
+        destination = {"Gemini API": "Google", "Groq API": "Groq", "OpenAI API": "OpenAI"}[provider]
         if consent:
             lines.append(f"{step_num}. **Bulut veri onayı:** ✓ {destination} aktarım onayı verildi")
         else:
@@ -101,7 +101,7 @@ def render_answer_panel(results: list, question: str, document=None, *, retrieva
         ))
         return
 
-    provider = st.selectbox('Sağlayıcı', ['Groq API', 'Gemini API', 'Ollama'], key='answer_provider',
+    provider = st.selectbox('Sağlayıcı', ['Groq API', 'Gemini API', 'OpenAI API', 'Ollama'], key='answer_provider',
                             on_change=_change_provider)
     evidence, omitted = build_evidence(results)
     if omitted:
@@ -222,9 +222,10 @@ def render_answer_panel(results: list, question: str, document=None, *, retrieva
                 "Servis çalıştıktan sonra yukarıdaki **'Yerel model listesini oku / yenile'** düğmesine basın."
             )
     else:
-        destination = 'Google' if provider == 'Gemini API' else 'Groq'
-        key_page = ('https://aistudio.google.com/apikey' if provider == 'Gemini API'
-                    else 'https://console.groq.com/keys')
+        destination = {'Gemini API': 'Google', 'Groq API': 'Groq', 'OpenAI API': 'OpenAI'}[provider]
+        key_page = {'Gemini API': 'https://aistudio.google.com/apikey',
+                    'Groq API': 'https://console.groq.com/keys',
+                    'OpenAI API': 'https://platform.openai.com/api-keys'}[provider]
         st.caption('API ile bulut modeli: yerel model indirme veya Ollama kurulumu gerekmez. '
                    'Anahtar yalnızca bu oturumun belleğinde tutulur; dosyaya kaydedilmez. '
                    'Sağlayıcı değişince silinir; oturumu temizlemek de anahtarı siler.')
@@ -238,15 +239,18 @@ def render_answer_panel(results: list, question: str, document=None, *, retrieva
         st.caption('Girilen anahtar ortam anahtarından önceliklidir. Ortam anahtarının değeri gösterilmez. '
                    'Anahtar girmek veya model seçmek bağlantı kurmaz; anahtarı sohbette paylaşmayın.')
         try:
-            models = gemini_models() if provider == 'Gemini API' else list(GROQ_MODELS)
+            models = (gemini_models() if provider == 'Gemini API' else
+                      openai_models() if provider == 'OpenAI API' else list(GROQ_MODELS))
         except AnswerError as exc:
             st.error(str(exc))
         if models:
-            model = st.selectbox('Gemini modeli' if provider == 'Gemini API' else 'Groq modeli (strict JSON)',
-                                 models, key='gemini_model' if provider == 'Gemini API' else 'groq_model',
+            label, model_key = {'Gemini API': ('Gemini modeli', 'gemini_model'),
+                                'Groq API': ('Groq modeli (strict JSON)', 'groq_model'),
+                                'OpenAI API': ('OpenAI GPT modeli', 'openai_model')}[provider]
+            model = st.selectbox(label, models, key=model_key,
                                  on_change=_reset_model_setup)
         else:
-            st.info('Model listesi boş/geçersiz. Gemini ortam kataloğunu düzeltin veya kaldırıp '
+            st.info('Model listesi boş/geçersiz. Seçili sağlayıcının ortam kataloğunu düzeltin veya kaldırıp '
                     'yerleşik güncel seçenekleri kullanın. Başka modele otomatik geçilmez.')
         st.caption('Model listesi yerel önayarlardır; listeyi göstermek API çağrısı yapmaz. '
                    'Hesabınızın model erişimi veya kotası henüz sınanmadı.')
@@ -291,7 +295,7 @@ def render_answer_panel(results: list, question: str, document=None, *, retrieva
                 disabled_reasons.append('Desteklenen model seçilmedi.')
                 next_actions.append('Yukarıdaki model listesini kontrol edip model seçin.')
 
-    if provider in ('Gemini API', 'Groq API') and not consent:
+    if provider in ('Gemini API', 'Groq API', 'OpenAI API') and not consent:
         disabled_reasons.append('Bulut veri aktarımı onayı verilmedi.')
         next_actions.append(f'Bu belge için {destination} aktarım onayı kutusunu işaretleyin.')
 

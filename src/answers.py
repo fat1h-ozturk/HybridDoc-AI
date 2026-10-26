@@ -1,4 +1,4 @@
-"""Three explicit HTTP providers for bounded, cited answers. No automatic requests."""
+"""Explicit HTTP providers for bounded, cited answers. No automatic requests."""
 import hashlib
 from copy import deepcopy
 import json
@@ -11,9 +11,11 @@ import httpx
 OLLAMA_URL = 'http://127.0.0.1:11434'
 GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/'
 GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
+OPENAI_URL = 'https://api.openai.com/v1/responses'
 # Only these documented strict-schema models are offered; no automatic fallback.
 GROQ_MODELS = ('openai/gpt-oss-20b', 'openai/gpt-oss-120b')
-GEMINI_PRESETS = ('gemini-3.5-flash-lite', 'gemini-3.8-flash')
+GEMINI_PRESETS = ('gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon')
+OPENAI_PRESETS = ('gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-astra')
 ANSWER_SCHEMA = {
     'type': 'object', 'additionalProperties': False,
     'required': ['status', 'answer', 'citations'],
@@ -205,9 +207,24 @@ def gemini_models() -> list[str]:
     return models
 
 
+def openai_models() -> list[str]:
+    models = list(dict.fromkeys(m.strip() for m in os.getenv('HYBRIDDOC_OPENAI_MODELS', ','.join(OPENAI_PRESETS)).split(',') if m.strip()))
+    if len(models) > 20 or any(not re.fullmatch(r'gpt-[A-Za-z0-9._-]{1,90}', m) for m in models):
+        raise AnswerError('HYBRIDDOC_OPENAI_MODELS geçersiz. Resmi katalogdaki GPT model kimliklerini virgülle ayırın.')
+    return models
+
+
+def _source_answer_schema(evidence: list) -> dict:
+    schema = deepcopy(ANSWER_SCHEMA)
+    citation = schema['properties']['citations']['items']['properties']
+    citation['source_id']['enum'] = [item['id'] for item in evidence]
+    citation['quote']['enum'] = list(dict.fromkeys(item['text'] for item in evidence))
+    return schema
+
+
 def resolve_api_key(provider: str, api_key: str | None = None) -> str:
     """None permits env fallback; explicit empty disables it. Never mutate env/state."""
-    env_name = {'Gemini API': 'GEMINI_API_KEY', 'Groq API': 'GROQ_API_KEY'}.get(provider)
+    env_name = {'Gemini API': 'GEMINI_API_KEY', 'Groq API': 'GROQ_API_KEY', 'OpenAI API': 'OPENAI_API_KEY'}.get(provider)
     if env_name is None:
         raise AnswerError('Desteklenen bir API sağlayıcısı seçin.')
     key = os.getenv(env_name, '') if api_key is None else api_key
@@ -240,7 +257,7 @@ def _http_json(method, url, *, payload=None, headers=None, transport=None, inven
     except httpx.TimeoutException:
         raise AnswerError('Sağlayıcı zaman aşımına uğradı; otomatik yeniden deneme yapılmadı.') from None
     except httpx.HTTPError:
-        raise AnswerError('Sağlayıcıya erişilemiyor. Ollama için yerel servisi; Groq/Gemini için bağlantıyı kontrol edin.') from None
+        raise AnswerError('Sağlayıcıya erişilemiyor. Ollama için yerel servisi; OpenAI/Groq/Gemini için bağlantıyı kontrol edin.') from None
     except (ValueError, UnicodeError, RecursionError) as exc:
         if isinstance(exc, AnswerError):
             raise
@@ -327,10 +344,7 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
         # Bytes conservatively bound tokens; reserve output and chat-template overhead.
         if len((SYSTEM_PROMPT + preview).encode('utf-8')) + 1500 + 256 > context_size:
             raise AnswerError('Seçili kaynaklar yerel modelin bağlam bütçesini aşıyor; soru gönderilmedi. Daha az kaynak seçin.')
-        schema = deepcopy(ANSWER_SCHEMA)
-        citation = schema['properties']['citations']['items']['properties']
-        citation['source_id']['enum'] = [item['id'] for item in evidence]
-        citation['quote']['enum'] = list(dict.fromkeys(item['text'] for item in evidence))
+        schema = _source_answer_schema(evidence)
         payload = {'model': model, 'stream': False, 'format': schema,
                    'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': preview}],
                    'options': {'temperature': 0, 'num_predict': 1500, 'num_ctx': context_size}}
@@ -353,7 +367,8 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
         key = resolve_api_key(provider, api_key)
         payload = {'systemInstruction': {'parts': [{'text': SYSTEM_PROMPT}]},
                    'contents': [{'role': 'user', 'parts': [{'text': preview}]}],
-                   'generationConfig': {'temperature': 0, 'maxOutputTokens': 1500, 'responseMimeType': 'application/json'}}
+                   'generationConfig': {'temperature': 0, 'maxOutputTokens': 1500, 'responseMimeType': 'application/json',
+                                        'responseJsonSchema': _source_answer_schema(evidence)}}
         data = _http_json('POST', GEMINI_URL + model + ':generateContent', payload=payload,
                           headers={'x-goog-api-key': key}, transport=transport)
         try:
@@ -366,6 +381,39 @@ def generate_answer(provider: str, model: str, question: str, evidence: list, *,
             raw = ''.join(part['text'] for part in parts)
         except (KeyError, TypeError, IndexError, AttributeError, ValueError):
             raise AnswerError('Gemini reddetti veya eksik/geçersiz yanıt döndürdü; cevap kullanılmadı.') from None
+    elif provider == 'OpenAI API':
+        if not consent:
+            raise AnswerError('Bu belge için OpenAI’a gönderim onayı gerekli.')
+        if model not in openai_models():
+            raise AnswerError('Önce paneldeki desteklenen OpenAI GPT modellerinden birini seçin.')
+        key = resolve_api_key(provider, api_key)
+        payload = {'model': model, 'stream': False, 'store': False, 'max_output_tokens': 4096,
+                   'input': [{'role': 'developer', 'content': SYSTEM_PROMPT},
+                             {'role': 'user', 'content': preview}],
+                   'text': {'format': {'type': 'json_schema', 'name': 'grounded_answer',
+                                       'strict': True, 'schema': _source_answer_schema(evidence)}}}
+        if model.startswith(('gpt-6', 'gpt-5')):
+            payload['reasoning'] = {'effort': 'low'}
+        data = _http_json('POST', OPENAI_URL, payload=payload,
+                          headers={'Authorization': 'Bearer ' + key}, transport=transport)
+        try:
+            if (data.get('status') != 'completed' or data.get('error')
+                    or data.get('incomplete_details') or not isinstance(data['output'], list)):
+                raise ValueError
+            if any(not isinstance(item, dict) or item.get('type') not in ('reasoning', 'message')
+                   for item in data['output']):
+                raise ValueError
+            messages = [item for item in data['output'] if item['type'] == 'message']
+            if len(messages) != 1 or messages[0].get('role') != 'assistant' or messages[0].get('status') != 'completed':
+                raise ValueError
+            parts = messages[0]['content']
+            if (not isinstance(parts, list) or not parts
+                    or any(not isinstance(part, dict) or part.get('type') != 'output_text'
+                           or not isinstance(part.get('text'), str) for part in parts)):
+                raise ValueError
+            raw = ''.join(part['text'] for part in parts)
+        except (KeyError, TypeError, AttributeError, ValueError):
+            raise AnswerError('OpenAI reddetti veya eksik/geçersiz yanıt döndürdü; cevap kullanılmadı.') from None
     elif provider == 'Groq API':
         if not consent:
             raise AnswerError('Bu belge için Groq’a gönderim onayı gerekli.')
