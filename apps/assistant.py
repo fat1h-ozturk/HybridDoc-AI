@@ -40,7 +40,8 @@ def clear_credentials():
 
 def change_provider():
     clear_credentials()
-    st.session_state.pop('assistant_model', None)
+    for key in ('assistant_model', 'assistant_gemini_model', 'assistant_openai_model'):
+        st.session_state.pop(key, None)
 
 
 def clear_search():
@@ -73,8 +74,10 @@ with st.sidebar:
         inventory_error = None
     except answers.AnswerError as exc:
         models, inventory_error = [], str(exc)
+    model_key = {'Ollama': 'assistant_model', 'Gemini API': 'assistant_gemini_model',
+                 'OpenAI API': 'assistant_openai_model'}[provider]
     model = st.selectbox('Bulut modeli' if cloud else 'Yerel model', models, index=0 if models else None,
-                         placeholder='Henüz model hazır değil', key='assistant_model', on_change=invalidate_answer)
+                         placeholder='Henüz model hazır değil', key=model_key, on_change=invalidate_answer)
     if model != st.session_state.get('assistant_resolved_model'):
         invalidate_answer()
         st.session_state['assistant_resolved_model'] = model

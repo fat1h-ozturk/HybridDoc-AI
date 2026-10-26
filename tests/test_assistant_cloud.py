@@ -110,8 +110,8 @@ def test_cloud_changes_invalidate_answer_and_consent(cloud_app, change):
     if change == 'question':
         app.text_input(key='assistant_question').set_value('another question').run()
     elif change == 'model':
-        models = app.selectbox(key='assistant_model').options
-        app.selectbox(key='assistant_model').select(models[-1]).run()
+        models = app.selectbox(key='assistant_gemini_model').options
+        app.selectbox(key='assistant_gemini_model').select(models[-1]).run()
     elif change == 'key':
         app.text_input(key='assistant_api_key').set_value('replacement-key').run()
     elif change == 'provider':
@@ -141,4 +141,25 @@ def test_clear_key_disables_environment_fallback_and_revokes_consent(cloud_app):
     assert app.checkbox(key='assistant_use_env').value is False
     assert app.checkbox(key='assistant_consent').value is False
     assert app.button(key='assistant_generate').disabled
+    assert not requests
+
+
+def test_switching_providers_resets_each_model_selector_to_its_own_default(cloud_app):
+    app, requests = cloud_app
+    assert app.selectbox(key='assistant_model').value == 'local-test'
+    app.selectbox(key='assistant_provider').select('Gemini API').run()
+    assert not app.exception
+    assert app.selectbox(key='assistant_gemini_model').value == 'gemini-3.5-flash-lite'
+    app.selectbox(key='assistant_gemini_model').select('gemini-4-argon').run()
+    app.selectbox(key='assistant_provider').select('OpenAI API').run()
+    assert not app.exception
+    assert app.selectbox(key='assistant_openai_model').value == 'gpt-6-luna'
+    app.selectbox(key='assistant_openai_model').select('gpt-6.1-sol').run()
+    app.selectbox(key='assistant_provider').select('Gemini API').run()
+    assert app.selectbox(key='assistant_gemini_model').value == 'gemini-3.5-flash-lite'
+    app.selectbox(key='assistant_provider').select('OpenAI API').run()
+    assert app.selectbox(key='assistant_openai_model').value == 'gpt-6-luna'
+    app.selectbox(key='assistant_provider').select('Ollama').run()
+    assert app.selectbox(key='assistant_model').value == 'local-test'
+    assert not app.exception
     assert not requests

@@ -276,6 +276,8 @@ def test_assistant_cloud_consent_success_and_key_reset_in_browser(answer_browser
     def sent():
         return [json.loads(line) for line in ledger.read_text().splitlines()] if ledger.exists() else []
     app.select('Cevap sağlayıcısı', provider)
+    expected_model = 'gemini-3.5-flash-lite' if provider == 'Gemini API' else 'gpt-6-luna'
+    playwright.expect(page.get_by_role('combobox', name='Bulut modeli', exact=True)).to_have_value(expected_model)
     key = page.get_by_role('textbox', name='API anahtarı · yalnızca bu oturum', exact=True)
     playwright.expect(key).to_have_attribute('type', 'password')
     question = page.get_by_role('textbox', name='Belgeye ne sormak istersiniz?', exact=True)
