@@ -59,14 +59,15 @@ python -m streamlit run apps/workbench.py --server.address 127.0.0.1 --server.po
 
 ### Gemini ve GPT ile cevaplama
 
-Yalnız bulut cevabı kullanacaksan Ollama kurmadan da ana ekranı başlatabilirsin:
+Yalnız bulut cevabı kullanacaksan Ollama kontrolünü ve yerel servis başlatmayı
+atlayarak ana ekranı doğrudan başlatabilirsin:
 
 ```bash
-python -m streamlit run apps/assistant.py --server.address 127.0.0.1 --browser.gatherUsageStats false --client.toolbarMode minimal
+bash scripts/run_assistant.sh --cloud
 ```
 
-E5 modeli de kurulu değilse **Arama ayarları → BM25** seç; kaynak araması için
-model indirme gerekmez.
+Port doluysa komuta `--server.port 8503` ekle. E5 modeli de kurulu değilse
+**Arama ayarları → BM25** seç; kaynak araması için model indirme gerekmez.
 
 1. Sol menüde **Cevap sağlayıcısı → Gemini API** veya **OpenAI API** seç.
 2. Sağlayıcının resmi sayfasından aldığın API anahtarını **API anahtarı · yalnızca bu oturum** alanına gir.

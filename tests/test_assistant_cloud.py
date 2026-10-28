@@ -1,6 +1,9 @@
 """Cloud UI contract, exercised with real PDF review and offline HTTP transport."""
 import json
+import os
 from pathlib import Path
+import shutil
+import subprocess
 
 import httpx
 import pytest
@@ -163,3 +166,104 @@ def test_switching_providers_resets_each_model_selector_to_its_own_default(cloud
     assert app.selectbox(key='assistant_model').value == 'local-test'
     assert not app.exception
     assert not requests
+
+
+def test_run_assistant_cloud_mode_skips_ollama_and_forwards_streamlit_flags(tmp_path):
+    script = tmp_path / 'scripts' / 'run_assistant.sh'
+    script.parent.mkdir(parents=True)
+    shutil.copy2(ROOT / 'scripts' / 'run_assistant.sh', script)
+
+    venv_bin = tmp_path / '.venv' / 'bin'
+    venv_bin.mkdir(parents=True)
+    python_stub = venv_bin / 'python'
+    recorded_args = tmp_path / 'python_args.txt'
+    python_stub.write_text(
+        '#!/usr/bin/env bash\n'
+        f'printf "%s\\n" "$@" > "{recorded_args}"\n',
+        encoding='utf-8',
+    )
+    python_stub.chmod(0o755)
+
+    stub_bin = tmp_path / 'bin'
+    stub_bin.mkdir()
+    for sys_tool in ('env', 'bash', 'dirname', 'mkdir', 'sleep'):
+        resolved = shutil.which(sys_tool)
+        if resolved:
+            (stub_bin / sys_tool).symlink_to(resolved)
+
+    ollama_log = tmp_path / 'ollama_calls.log'
+    for tool in ('curl', 'ollama'):
+        stub = stub_bin / tool
+        stub.write_text(
+            '#!/usr/bin/env bash\n'
+            f'echo "{tool}:$*" >> "{ollama_log}"\n'
+            'exit 1\n',
+            encoding='utf-8',
+        )
+        stub.chmod(0o755)
+
+    cached_ollama = tmp_path / '.cache' / 'ollama' / 'bin' / 'ollama'
+    cached_ollama.parent.mkdir(parents=True)
+    cached_ollama.write_text(
+        '#!/usr/bin/env bash\n'
+        f'echo "cached-ollama:$*" >> "{ollama_log}"\n'
+        'exit 1\n',
+        encoding='utf-8',
+    )
+    cached_ollama.chmod(0o755)
+
+    env = {**os.environ, 'PATH': str(stub_bin)}
+    cloud_run = subprocess.run(
+        ['bash', str(script), '--cloud', '--server.port', '8503'],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cloud_run.returncode == 0, cloud_run.stderr
+    assert not ollama_log.exists()
+    forwarded = recorded_args.read_text(encoding='utf-8').splitlines()
+    assert forwarded == [
+        '-m', 'streamlit', 'run', 'apps/assistant.py',
+        '--server.address', '127.0.0.1',
+        '--server.maxUploadSize', '20',
+        '--browser.gatherUsageStats', 'false',
+        '--client.toolbarMode', 'minimal',
+        '--server.headless', 'true',
+        '--server.port', '8503',
+    ]
+
+    recorded_args.unlink()
+    cached_ollama.unlink()
+    (stub_bin / 'ollama').unlink()
+    local_fail = subprocess.run(
+        ['bash', str(script), '--server.port', '8503'],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert local_fail.returncode == 1
+    assert 'Ollama bulunamadı' in local_fail.stderr
+    assert ollama_log.exists()
+    assert not recorded_args.exists()
+
+    (stub_bin / 'curl').write_text(
+        '#!/usr/bin/env bash\n'
+        f'echo "curl-ok:$*" >> "{ollama_log}"\n'
+        'exit 0\n',
+        encoding='utf-8',
+    )
+    local_ok = subprocess.run(
+        ['bash', str(script), '--server.port', '8503'],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert local_ok.returncode == 0, local_ok.stderr
+    assert recorded_args.read_text(encoding='utf-8').splitlines()[-2:] == ['--server.port', '8503']
+
