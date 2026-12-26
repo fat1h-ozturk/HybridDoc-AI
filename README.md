@@ -208,7 +208,7 @@ Yalnızca **Cevap üret** düğmesi istek gönderir. OpenAI/Groq/Google için be
 görünmesi bağlantı, API yetkisi veya cevap doğruluğu kanıtı değildir.
 [Türkçe kurulum, kaynak önizlemesi, sınırlar ve çevrimdışı simülasyon](docs/grounded-answers.md).
 
-## 🎯 Proje Hedefleri ve Aşamalar
+## Proje Hedefleri ve Aşamalar
 
 - **Aşama 1: Temel RAG Web Uygulaması (*Ask My PDF*)**
   - Çekirdek RAG akışı (ingestion, chunking, embeddings, vector store, retrieval, LLM prompting).
@@ -225,7 +225,7 @@ görünmesi bağlantı, API yetkisi veya cevap doğruluğu kanıtı değildir.
 
 ---
 
-## 📁 Proje Klasör Mimarisi
+## Proje Klasör Mimarisi
 
 Aşağıdaki yapı hedeflenen sorumlulukları gösterir; mevcut bileşenler dışındaki klasörler şimdilik yer tutucudur.
 
@@ -254,7 +254,7 @@ RAG-OCR-proje/
 
 ---
 
-## 🚀 Hızlı Başlangıç (Geliştirici Kurulumu)
+## Hızlı Başlangıç (Geliştirici Kurulumu)
 
 1. **Sanal Ortamı Oluşturun ve Aktif Edin:**
    ```bash
